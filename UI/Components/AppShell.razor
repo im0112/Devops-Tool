@@ -6,6 +6,8 @@
 @implements IAsyncDisposable
 @inject IBrowserViewportService BrowserViewportService
 @inject AppNavigationState NavigationState
+@inject AppUpdateService UpdateService
+@inject IDialogService DialogService
 
 <MudThemeProvider Theme="AppMudTheme.Instance" />
 <MudPopoverProvider />
@@ -95,7 +97,36 @@
         if (firstRender)
         {
             await BrowserViewportService.SubscribeAsync(this, fireImmediately: true);
+            // Fire-and-forget: the app shell shouldn't block its own first
+            // render on a GitHub API call just to check for updates.
+            _ = CheckForUpdateOnStartupAsync();
         }
+    }
+
+    private async Task CheckForUpdateOnStartupAsync()
+    {
+        AppUpdateInfo? update;
+        try
+        {
+            update = await UpdateService.CheckForUpdateAsync();
+        }
+        catch
+        {
+            // Best-effort — Settings' own "Check for updates" button still
+            // works if this silently fails (offline, GitHub unreachable, etc).
+            return;
+        }
+
+        if (update is null)
+        {
+            return;
+        }
+
+        var parameters = new DialogParameters<ReleaseNotesDialog>
+        {
+            { x => x.UpdateInfo, update },
+        };
+        await InvokeAsync(() => DialogService.ShowAsync<ReleaseNotesDialog>("Update available", parameters));
     }
 
     Task IBrowserViewportObserver.NotifyBrowserViewportChangeAsync(BrowserViewportEventArgs browserViewportEventArgs)

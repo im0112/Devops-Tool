@@ -175,8 +175,7 @@ else
     {
         var parameters = new DialogParameters<ReleaseNotesDialog>
         {
-            { x => x.Version, update.Version },
-            { x => x.Notes, update.ReleaseNotes },
+            { x => x.UpdateInfo, update },
         };
         await DialogService.ShowAsync<ReleaseNotesDialog>("What's new", parameters);
     }

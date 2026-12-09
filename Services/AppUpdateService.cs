@@ -30,10 +30,18 @@ public sealed class AppUpdateService(HttpClient httpClient)
     public string CurrentVersion { get; } =
         System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
 
+    /// <summary>
+    /// Looks at every release newer than the running version (not just the
+    /// latest) so someone who skipped several releases sees what changed in
+    /// all of them combined, e.g. running 1.0.0 with 1.0.8 out sees 1.0.1
+    /// through 1.0.8's notes, newest first — not just 1.0.8's. The download
+    /// itself is still only ever the single latest release's zip, since each
+    /// one is a full build, not an incremental patch.
+    /// </summary>
     public async Task<AppUpdateInfo?> CheckForUpdateAsync(CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get,
-            $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest");
+            $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases");
         // GitHub's API rejects requests with no User-Agent header.
         request.Headers.UserAgent.ParseAdd("WorkReportTool-UpdateCheck");
 
@@ -45,29 +53,38 @@ public sealed class AppUpdateService(HttpClient httpClient)
             return null;
         }
 
-        var release = await response.Content.ReadFromJsonAsync<GitHubRelease>(cancellationToken: cancellationToken);
-        if (release?.TagName is null)
+        var releases = await response.Content.ReadFromJsonAsync<List<GitHubRelease>>(cancellationToken: cancellationToken);
+        if (releases is null || !Version.TryParse(CurrentVersion, out var currentVersion))
         {
             return null;
         }
 
-        var latestVersionText = release.TagName.TrimStart('v', 'V');
-        if (!Version.TryParse(latestVersionText, out var latestVersion) ||
-            !Version.TryParse(CurrentVersion, out var currentVersion) ||
-            latestVersion <= currentVersion)
+        var newerReleases = releases
+            .Select(r => (Release: r, ParsedVersion: ParseTagVersion(r.TagName)))
+            .Where(r => r.ParsedVersion is not null && r.ParsedVersion > currentVersion)
+            .OrderByDescending(r => r.ParsedVersion)
+            .ToList();
+
+        if (newerReleases.Count == 0)
         {
             return null;
         }
 
-        var asset = release.Assets?.FirstOrDefault(a => a.Name == ReleaseAssetName);
+        var latest = newerReleases[0].Release;
+        var asset = latest.Assets?.FirstOrDefault(a => a.Name == ReleaseAssetName);
         if (asset is null)
         {
             return null;
         }
 
-        return new AppUpdateInfo(latestVersionText, asset.BrowserDownloadUrl, release.HtmlUrl ?? "",
-            string.IsNullOrWhiteSpace(release.Body) ? "No release notes provided." : release.Body);
+        var combinedNotes = string.Join("\n\n", newerReleases.Select(r =>
+            $"{r.Release.TagName}\n{(string.IsNullOrWhiteSpace(r.Release.Body) ? "No release notes provided." : r.Release.Body)}"));
+
+        return new AppUpdateInfo(latest.TagName!.TrimStart('v', 'V'), asset.BrowserDownloadUrl, latest.HtmlUrl ?? "", combinedNotes);
     }
+
+    private static Version? ParseTagVersion(string? tagName) =>
+        tagName is not null && Version.TryParse(tagName.TrimStart('v', 'V'), out var v) ? v : null;
 
     /// <summary>
     /// Downloads the update, hands off to a helper script to apply it once
