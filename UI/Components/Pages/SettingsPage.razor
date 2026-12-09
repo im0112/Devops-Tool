@@ -5,6 +5,7 @@
 @inject IFolderPickerService FolderPicker
 @inject AzureDevOpsSyncService SyncService
 @inject AppUpdateService UpdateService
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <div class="page-header">
@@ -109,7 +110,7 @@ else
         {
             <MudAlert Severity="Severity.Info" Class="mb-3">
                 Version @update.Version is available.
-                <MudLink Href="@update.ReleaseNotesUrl" Target="_blank" Class="ml-1">What's new</MudLink>
+                <MudButton Variant="Variant.Text" Size="Size.Small" Class="ml-1" OnClick="@(() => ShowReleaseNotesAsync(update))">What's new</MudButton>
             </MudAlert>
             <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="ApplyUpdateAsync" Disabled="_applyingUpdate">
                 @(_applyingUpdate ? "Updating…" : $"Update to {update.Version} & restart")
@@ -168,6 +169,16 @@ else
         // Best-effort, non-blocking — Settings shouldn't wait on a GitHub
         // call just to render the rest of the page.
         _ = CheckForUpdateAsync();
+    }
+
+    private async Task ShowReleaseNotesAsync(AppUpdateInfo update)
+    {
+        var parameters = new DialogParameters<ReleaseNotesDialog>
+        {
+            { x => x.Version, update.Version },
+            { x => x.Notes, update.ReleaseNotes },
+        };
+        await DialogService.ShowAsync<ReleaseNotesDialog>("What's new", parameters);
     }
 
     private async Task CheckForUpdateAsync()

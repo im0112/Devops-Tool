@@ -8,7 +8,7 @@ using System.Windows;
 
 namespace WorkReportTool.Services;
 
-public sealed record AppUpdateInfo(string Version, string DownloadUrl, string ReleaseNotesUrl);
+public sealed record AppUpdateInfo(string Version, string DownloadUrl, string ReleaseNotesUrl, string ReleaseNotes);
 
 /// <summary>
 /// Checks GitHub Releases for a newer build and can self-update: download
@@ -65,7 +65,8 @@ public sealed class AppUpdateService(HttpClient httpClient)
             return null;
         }
 
-        return new AppUpdateInfo(latestVersionText, asset.BrowserDownloadUrl, release.HtmlUrl ?? "");
+        return new AppUpdateInfo(latestVersionText, asset.BrowserDownloadUrl, release.HtmlUrl ?? "",
+            string.IsNullOrWhiteSpace(release.Body) ? "No release notes provided." : release.Body);
     }
 
     /// <summary>
@@ -113,6 +114,12 @@ public sealed class AppUpdateService(HttpClient httpClient)
         {
             UseShellExecute = true,
             WindowStyle = ProcessWindowStyle.Hidden,
+            // Explicit, rather than inheriting this process's own working
+            // directory — CreateProcess can fail with a cryptic
+            // "Unknown error (0xfffffffe)" if that inherited directory
+            // happens to not exist/be accessible. tempRoot is guaranteed to
+            // exist since it was just created above.
+            WorkingDirectory = tempRoot,
         });
 
         Application.Current.Dispatcher.Invoke(() => Application.Current.Shutdown());
@@ -121,6 +128,7 @@ public sealed class AppUpdateService(HttpClient httpClient)
     private sealed record GitHubRelease(
         [property: JsonPropertyName("tag_name")] string? TagName,
         [property: JsonPropertyName("html_url")] string? HtmlUrl,
+        [property: JsonPropertyName("body")] string? Body,
         [property: JsonPropertyName("assets")] List<GitHubReleaseAsset>? Assets);
 
     private sealed record GitHubReleaseAsset(

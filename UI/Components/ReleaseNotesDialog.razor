@@ -1,0 +1,15 @@
+<MudDialog>
+    <TitleContent>What's new in @Version</TitleContent>
+    <DialogContent>
+        <pre class="release-notes-text">@Notes</pre>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Close())">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public string Version { get; set; } = "";
+    [Parameter] public string Notes { get; set; } = "";
+}
