@@ -143,16 +143,21 @@ public sealed class AppUpdateService(HttpClient httpClient)
             """;
         await File.WriteAllTextAsync(scriptPath, script, cancellationToken);
 
-        Process.Start(new ProcessStartInfo("powershell.exe",
+        // UseShellExecute=true (ShellExecuteEx) kept failing here with a
+        // cryptic "Unknown error (0xfffffffe)" even with a guaranteed-valid
+        // WorkingDirectory — that error text is just .NET's generic Win32
+        // exception template (it always names the working directory,
+        // whether or not that's the actual cause). ShellExecuteEx has known
+        // reliability issues launching child processes from self-contained
+        // single-file apps; going through CreateProcess directly instead
+        // (UseShellExecute=false) with an absolute exe path sidesteps both
+        // that and any PATH-resolution ambiguity around "powershell.exe".
+        var powershellPath = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        Process.Start(new ProcessStartInfo(powershellPath,
             $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"")
         {
-            UseShellExecute = true,
-            WindowStyle = ProcessWindowStyle.Hidden,
-            // Explicit, rather than inheriting this process's own working
-            // directory — CreateProcess can fail with a cryptic
-            // "Unknown error (0xfffffffe)" if that inherited directory
-            // happens to not exist/be accessible. tempRoot is guaranteed to
-            // exist since it was just created above.
+            UseShellExecute = false,
+            CreateNoWindow = true,
             WorkingDirectory = tempRoot,
         });
 
