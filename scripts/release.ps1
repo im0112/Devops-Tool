@@ -111,8 +111,11 @@ $asset = Invoke-RestMethod -Uri $uploadUrl -Method Post -Headers $uploadHeaders 
 
 $token = $null
 
-# --- 8. Clean up local artifacts ---
+# --- 8. Keep a local copy of the zip in scripts/, clean up everything else ---
+$ZipBackupPath = Join-Path $PSScriptRoot $AssetName
+Copy-Item $ZipPath -Destination $ZipBackupPath -Force
 Remove-Item $PublishDir -Recurse -Force
 Remove-Item $ZipPath -Force
 
 Write-Host "Done: $($asset.browser_download_url)" -ForegroundColor Green
+Write-Host "Local copy saved to: $ZipBackupPath" -ForegroundColor Green
