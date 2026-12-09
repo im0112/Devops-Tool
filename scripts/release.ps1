@@ -69,10 +69,17 @@ Write-Host "Zipping to $AssetName ..." -ForegroundColor Cyan
 Compress-Archive -Path (Join-Path $PublishDir '*') -DestinationPath $ZipPath -CompressionLevel Optimal
 
 # --- 5. Get a GitHub token the same way `git push` already does ---
+# Piping a multi-line string straight to a native command (`$x | git ...`)
+# is unreliable in Windows PowerShell 5.1 — it can mangle the line endings
+# git-credential expects. Routing through a temp file + `cmd /c <` instead
+# avoids that entirely.
 Push-Location $RepoRoot
 try {
-    $credInput = "protocol=https`nhost=github.com`n`n"
-    $credOutput = $credInput | git credential fill
+    $credInputPath = [System.IO.Path]::GetTempFileName()
+    "protocol=https`nhost=github.com`n`n" | Out-File -FilePath $credInputPath -Encoding ascii -NoNewline
+    $credOutput = cmd /c "git credential fill < `"$credInputPath`""
+    Remove-Item $credInputPath -Force
+
     $tokenLine = $credOutput | Where-Object { $_ -match '^password=(.*)$' }
     if (-not $tokenLine) {
         throw "Couldn't get a GitHub credential from 'git credential fill' — make sure 'git push' already works in this repo."
