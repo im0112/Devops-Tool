@@ -11,6 +11,17 @@
          compares it against the latest release tag to decide if an update
          is available. Keep it in sync with the git tag (vX.Y.Z -> X.Y.Z). -->
     <Version>1.0.2</Version>
+
+    <!-- Release packaging: these three together turn ~190 loose DLLs (incl.
+         ~13 unused translated-error-message folders for Microsoft's own
+         libraries) into one self-contained exe plus wwwroot. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- Only the languages this app's own UI actually uses — everything
+         else was just localized error strings for framework internals. -->
+    <SatelliteResourceLanguages>en;zh-Hans;zh-Hant</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
