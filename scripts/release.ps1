@@ -11,13 +11,25 @@
     named "v<Version>" and exactly one asset named "WorkReportTool.zip"
     containing the publish output at the zip's root (not the repo source).
 
+    The release body becomes this version's "What's new" text in the app
+    (AppUpdateService aggregates every skipped version's body together) —
+    pass -Notes with an actual changelog instead of leaving it generic.
+
     Requires: the `dotnet` SDK, and a GitHub credential already available to
     `git credential fill` for github.com (the same one `git push` already
     uses) — no token needs to be passed in by hand.
 
 .EXAMPLE
+    .\scripts\release.ps1 -Notes "Fixed the update-crash bug, added a download progress bar"
+
+.EXAMPLE
     .\scripts\release.ps1
+    # Falls back to generic "Release vX.Y.Z" text if -Notes is omitted.
 #>
+
+param(
+    [string]$Notes
+)
 
 $ErrorActionPreference = 'Stop'
 
@@ -96,10 +108,11 @@ $headers = @{
 
 # --- 6. Create the release ---
 Write-Host "Creating GitHub release $tag ..." -ForegroundColor Cyan
+$releaseNotes = if ([string]::IsNullOrWhiteSpace($Notes)) { "Release $tag" } else { $Notes }
 $releaseBody = @{
     tag_name   = $tag
     name       = $tag
-    body       = "Release $tag"
+    body       = $releaseNotes
     draft      = $false
     prerelease = $false
 } | ConvertTo-Json

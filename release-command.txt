@@ -2,6 +2,10 @@ Run this from the project root (D:\Personal Document\Projects\WorkReportTool):
 
 powershell -ExecutionPolicy Bypass -File ".\scripts\release.ps1"
 
+With real release notes (shown in the app's "What's new" dialog) instead of the generic placeholder:
+
+powershell -ExecutionPolicy Bypass -File ".\scripts\release.ps1" -Notes "Fixed the update-crash bug, added a download progress bar"
+
 Before running:
 1. Bump <Version> in WorkReportTool.csproj (the script refuses to run if that version was already released on GitHub)
 2. Commit and push that change
