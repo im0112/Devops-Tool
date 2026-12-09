@@ -73,6 +73,13 @@ if ($LASTEXITCODE -ne 0) {
     throw "dotnet publish failed with exit code $LASTEXITCODE"
 }
 
+# --- 3b. Strip files not needed at runtime (verified the app still runs
+# correctly without them — just doc comments / debug symbols / a manifest
+# that BlazorWebView's own asset serving doesn't use) ---
+Get-ChildItem -Path $PublishDir -Filter '*.xml' | Remove-Item -Force
+Remove-Item (Join-Path $PublishDir 'WorkReportTool.pdb') -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $PublishDir 'WorkReportTool.staticwebassets.endpoints.json') -Force -ErrorAction SilentlyContinue
+
 # --- 4. Zip the publish output (contents at the zip root) ---
 if (Test-Path $ZipPath) {
     Remove-Item $ZipPath -Force

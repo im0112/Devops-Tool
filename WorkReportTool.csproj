@@ -22,6 +22,15 @@
     <!-- Only the languages this app's own UI actually uses — everything
          else was just localized error strings for framework internals. -->
     <SatelliteResourceLanguages>en;zh-Hans;zh-Hant</SatelliteResourceLanguages>
+
+    <!-- scripts/ holds release.ps1 plus disposable local test-extraction
+         copies of past builds (each one is itself an old publish output,
+         complete with its own wwwroot + .staticwebassets.endpoints.json) —
+         without this, the Razor SDK's static web asset discovery treats
+         those nested wwwroot folders as part of THIS project and bundles
+         them (recursively, since some test copies contain others) into
+         every new publish output. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);scripts/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

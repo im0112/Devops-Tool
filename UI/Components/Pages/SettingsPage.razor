@@ -126,7 +126,7 @@ else
         else
         {
             <div style="display:flex; align-items:center; gap:12px;">
-                <MudButton Variant="Variant.Outlined" OnClick="CheckForUpdateAsync" Disabled="_checkingUpdate">
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => CheckForUpdateAsync(manual: true))" Disabled="_checkingUpdate">
                     @(_checkingUpdate ? "Checking…" : "Check for updates")
                 </MudButton>
                 @if (_checkedOnce)
@@ -190,7 +190,12 @@ else
         await DialogService.ShowAsync<ReleaseNotesDialog>("What's new", parameters);
     }
 
-    private async Task CheckForUpdateAsync()
+    // manual=false is the silent page-load check — it still populates
+    // _updateInfo (so the "Update available" banner shows if there is one),
+    // it just shouldn't claim "you're up to date" for a check the user
+    // never actually asked for. Only an explicit button click sets
+    // _checkedOnce, which is what gates that text.
+    private async Task CheckForUpdateAsync(bool manual = false)
     {
         _checkingUpdate = true;
         StateHasChanged();
@@ -205,7 +210,10 @@ else
         finally
         {
             _checkingUpdate = false;
-            _checkedOnce = true;
+            if (manual)
+            {
+                _checkedOnce = true;
+            }
             StateHasChanged();
         }
     }
