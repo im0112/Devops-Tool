@@ -6,15 +6,6 @@
 @inject IGeneratedReportRepository GeneratedReportRepository
 @inject AppNavigationState NavigationState
 
-<div class="page-header">
-    <MudIcon Icon="@Icons.Material.Filled.Dashboard" />
-    <div>
-        <MudText Typo="Typo.h1" Class="mb-1">Dashboard</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">
-            Your personal summary — team view is on the roadmap
-        </MudText>
-    </div>
-</div>
 
 <div class="page-tabs">
     @foreach (var tab in Tabs)

@@ -8,16 +8,6 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<div class="page-header">
-    <MudIcon Icon="@Icons.Material.Filled.Settings" />
-    <div>
-        <MudText Typo="Typo.h1" Class="mb-1">Settings</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">
-            Connection to Azure DevOps and report output location
-        </MudText>
-    </div>
-</div>
-
 @if (_loading)
 {
     <MudProgressLinear Indeterminate="true" Class="my-4" />
@@ -157,6 +147,13 @@ else
     private bool _applyingUpdate;
     private double _updateProgressPercent;
 
+    // Every other success/status message in this app goes through the
+    // auto-dismissing Snackbar — these two are the only ones that were
+    // plain inline text that just sat there indefinitely instead.
+    private static readonly TimeSpan StatusAutoDismiss = TimeSpan.FromSeconds(4);
+    private int _testResultGeneration;
+    private int _upToDateGeneration;
+
     private static readonly (int Minutes, string Label)[] SyncIntervalOptions =
     [
         (5, "5 min"),
@@ -213,8 +210,29 @@ else
             if (manual)
             {
                 _checkedOnce = true;
+                var generation = ++_upToDateGeneration;
+                _ = ClearUpToDateAfterDelayAsync(generation);
             }
             StateHasChanged();
+        }
+    }
+
+    private async Task ClearUpToDateAfterDelayAsync(int generation)
+    {
+        await Task.Delay(StatusAutoDismiss);
+        if (generation != _upToDateGeneration)
+        {
+            return;
+        }
+
+        _checkedOnce = false;
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Navigated away before the delay elapsed — nothing to update.
         }
     }
 
@@ -290,5 +308,29 @@ else
         _testSuccess = success;
         _testResult = message;
         _testing = false;
+
+        var generation = ++_testResultGeneration;
+        _ = ClearTestResultAfterDelayAsync(generation);
+    }
+
+    private async Task ClearTestResultAfterDelayAsync(int generation)
+    {
+        await Task.Delay(StatusAutoDismiss);
+        // A newer test (or a fresh page load) already replaced this result —
+        // don't clear what's now a different, more current message.
+        if (generation != _testResultGeneration)
+        {
+            return;
+        }
+
+        _testResult = null;
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Navigated away before the delay elapsed — nothing to update.
+        }
     }
 }

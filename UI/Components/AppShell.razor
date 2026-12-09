@@ -15,7 +15,21 @@
 <MudSnackbarProvider />
 
 <MudLayout>
+    <MudAppBar Elevation="0" Class="app-topbar">
+        <div class="page-header-title-group">
+            <div class="page-header-icon-badge"><MudIcon Icon="@CurrentPageIcon" /></div>
+            <div class="page-header-text">
+                <MudText Typo="Typo.h1">@CurrentPageTitle</MudText>
+            </div>
+        </div>
+        <MudSpacer />
+        <SyncStatusBar />
+    </MudAppBar>
     <MudDrawer @bind-Open="_drawerOpen" Elevation="0" Variant="DrawerVariant.Mini" Width="240px" MiniWidth="72px">
+        <div class="drawer-brand">
+            <img src="assets/app-icon.png" alt="" class="drawer-brand-icon" />
+            <span class="drawer-brand-text">DevOps Daily</span>
+        </div>
         <MudNavMenu Class="app-nav-menu">
             <div class="nav-item drawer-toggle-item">
                 <MudIconButton Icon="@Icons.Material.Filled.Menu" Ripple="false" OnClick="@(() => _drawerOpen = !_drawerOpen)" />
@@ -28,9 +42,7 @@
     </MudDrawer>
     <MudMainContent>
         <MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6">
-            <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
-                <SyncStatusBar />
-            </div>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="content-subtitle">@CurrentPageSubtitle</MudText>
             <ErrorBoundary>
                 <ChildContent>
                     @switch (_activePage)
@@ -68,6 +80,33 @@
     private bool _drawerOpen = true;
 
     private string NavItemClass(AppPage page) => page == _activePage ? "nav-item nav-item-active" : "nav-item";
+
+    private string CurrentPageIcon => _activePage switch
+    {
+        AppPage.Dashboard => Icons.Material.Filled.Dashboard,
+        AppPage.Reports => Icons.Material.Filled.Description,
+        AppPage.Templates => Icons.Material.Filled.Code,
+        AppPage.Settings => Icons.Material.Filled.Settings,
+        _ => Icons.Material.Filled.Dashboard,
+    };
+
+    private string CurrentPageTitle => _activePage switch
+    {
+        AppPage.Dashboard => "Dashboard",
+        AppPage.Reports => "Reports",
+        AppPage.Templates => "Report templates",
+        AppPage.Settings => "Settings",
+        _ => "",
+    };
+
+    private string CurrentPageSubtitle => _activePage switch
+    {
+        AppPage.Dashboard => "Your personal summary — team view is on the roadmap",
+        AppPage.Reports => "Generate a report from the current board data, export it as Markdown",
+        AppPage.Templates => "Customize what a generated report looks like, preview the Markdown output live",
+        AppPage.Settings => "Connection to Azure DevOps and report output location",
+        _ => "",
+    };
 
     protected override void OnInitialized()
     {

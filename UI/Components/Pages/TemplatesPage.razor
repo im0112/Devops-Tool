@@ -4,15 +4,6 @@
 @inject IReportTemplateRenderer Renderer
 @inject ISnackbar Snackbar
 
-<div class="page-header">
-    <MudIcon Icon="@Icons.Material.Filled.Code" />
-    <div>
-        <MudText Typo="Typo.h1" Class="mb-1">Report templates</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">
-            Customize what a generated report looks like, preview the Markdown output live
-        </MudText>
-    </div>
-</div>
 
 @if (_loading)
 {

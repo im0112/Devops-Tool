@@ -3,16 +3,6 @@
 @inject ReportGenerationNotifier Notifier
 @implements IDisposable
 
-<div class="page-header">
-    <MudIcon Icon="@Icons.Material.Filled.Description" />
-    <div>
-        <MudText Typo="Typo.h1" Class="mb-1">Reports</MudText>
-        <MudText Typo="Typo.body2" Color="Color.Secondary">
-            Generate a report from the current board data, export it as Markdown
-        </MudText>
-    </div>
-</div>
-
 <div class="page-tabs">
     @foreach (var tab in Tabs)
     {

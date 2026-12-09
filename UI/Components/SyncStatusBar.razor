@@ -15,8 +15,8 @@
         <strong>@SyncStatusText</strong>
         <span>· @NextSyncText</span>
     }
-    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Sync"
-               OnClick="OnSyncButtonClicked" Disabled="SyncService.IsSyncing">
+    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Sync"
+               Class="sync-now-btn" OnClick="OnSyncButtonClicked" Disabled="SyncService.IsSyncing">
         @(SyncService.IsSyncing ? "Syncing…" : "Sync now")
     </MudButton>
 </div>

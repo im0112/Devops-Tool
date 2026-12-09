@@ -309,18 +309,6 @@ body {
     }
 }
 
-/* MudBlazor's .mud-main-content reserves padding-top: var(--mud-appbar-height)
-   unconditionally, assuming a fixed MudAppBar is always present. We removed
-   the AppBar (the OS window title bar already shows the app name), so that
-   space is now dead whitespace above every page's content — the container's
-   own "pa-6" class already supplies a deliberate 24px top gap, so zero this
-   out rather than stacking both. Likewise the drawer isn't "clipped" under
-   an AppBar, so it spans from y:0 with no breathing room of its own; match
-   it to that same 24px so nav and page content start at the same offset. */
-.mud-main-content {
-    padding-top: 0 !important;
-}
-
 .mud-drawer-content {
     padding-top: 24px;
 }
@@ -374,6 +362,22 @@ body {
     margin: 2px 12px 10px;
 }
 
+/* padding-left:16px matches .mud-nav-link's own left inset so the glyph
+   lines up with the nav icons/logo below it — padding-right is matched to
+   the SAME 16px (not 0) purely so the hover/active highlight box is a
+   symmetric square centered on the icon, instead of a lopsided rectangle
+   with the icon pinned to its left edge. */
+.app-nav-menu .drawer-toggle-item .mud-icon-button {
+    padding-left: 16px;
+    padding-right: 16px;
+    border-radius: 8px;
+}
+
+.mud-drawer.mud-drawer--closed .app-nav-menu .drawer-toggle-item .mud-icon-button {
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
 /* MudNavLink's icon normally sits with left-aligned text padding; in the
    mini (collapsed) rail there's no text, so re-center the icon in the
    narrower column instead of leaving it pinned to the left edge. */
@@ -383,24 +387,59 @@ body {
     padding-right: 0;
 }
 
-/* Page header pattern: a leading icon alongside the title/subtitle gives
-   each tab a bit of visual weight now that there's no app bar above it. */
-.page-header {
+/* Page header icon + title, rendered inside the top app bar itself (text
+   changes per page via CurrentPageTitle in AppShell) — the subtitle lives
+   in the content column instead, see .content-subtitle below. */
+.page-header-title-group {
     display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    margin-bottom: 20px;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+}
+
+/* Keeps the title on one line with an ellipsis when the window is too
+   narrow to fit it, instead of wrapping — the top bar has a fixed height
+   (matching the sync pill's), so wrapped text would get clipped rather
+   than growing the bar. */
+.page-header-text {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.page-header-text .mud-typography-h1 {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Subtitle sits in the content column (full page width, no sync pill to
+   compete with), so it can wrap freely instead of needing truncation. */
+.content-subtitle {
+    display: block;
+    margin-bottom: 16px;
 }
 
 /* Sync status + "Sync now" button, e.g. in Dashboard's page-header. */
 .sync-status {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 10px;
     font-size: 12.5px;
     color: var(--ink-muted);
     flex: none;
-    padding-top: 2px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 6px 6px 16px;
+    box-shadow: 0 1px 2px rgba(20, 20, 16, .05);
+}
+
+.sync-now-btn {
+    border-radius: 999px !important;
+    box-shadow: none !important;
+    text-transform: none !important;
 }
 
 .sync-status strong {
@@ -416,11 +455,23 @@ body {
     flex: none;
 }
 
-.page-header .mud-icon-root {
-    width: 26px;
-    height: 26px;
-    color: var(--mud-palette-primary);
-    margin-top: 2px;
+/* Soft colored badge around each page's header icon, instead of a bare
+   glyph floating next to the title. */
+.page-header-icon-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--accent-wash);
+    flex: none;
+}
+
+.page-header-icon-badge .mud-icon-root {
+    width: 22px;
+    height: 22px;
+    color: var(--accent-strong);
 }
 
 /* Pill-shaped segmented toggle, e.g. Settings' sync frequency picker. */
@@ -1146,4 +1197,57 @@ body {
     max-height: 400px;
     overflow-y: auto;
     margin: 0;
+}
+
+/* Full-width top bar spanning the whole window (sidebar + content), showing
+   the current page's title/icon flush left and the live sync status flush
+   right — the brand itself stays in the drawer, see .drawer-brand below. */
+/* MudAppBar defaults to white text (meant for a colored/dark bar) — since
+   ours uses a light surface background, override back to the normal ink
+   color, or the page title (no explicit Color param) renders invisible. */
+/* MudBlazor already shifts .mud-appbar right by the drawer's own width via
+   margin-left (since our Mini drawer isn't clipped under the app bar), and
+   its internal MudToolBar already adds its own 24px gutter padding — so NO
+   padding here, or it stacks on top of that gutter (measured via CDP: 48px
+   total instead of 24px). The toolbar's own 24px gutter alone reproduces
+   the content column's pa-6 inset exactly. */
+.app-topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    color: var(--ink);
+}
+
+/* Matches .mud-nav-link's own inset exactly (margin:2px 12px + padding-left:
+   16px = 28px from the drawer edge) so the logo lines up with the nav
+   icons below it instead of sitting at its own, different indent. */
+.drawer-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 12px 16px;
+    padding: 0 16px;
+    overflow: hidden;
+}
+
+.drawer-brand-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    flex: none;
+}
+
+.drawer-brand-text {
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--ink);
+    white-space: nowrap;
+}
+
+.mud-drawer.mud-drawer--closed .drawer-brand {
+    justify-content: center;
+    padding: 0;
+}
+
+.mud-drawer.mud-drawer--closed .drawer-brand-text {
+    display: none;
 }
