@@ -1,0 +1,9 @@
+Run this from the project root (D:\Personal Document\Projects\WorkReportTool):
+
+powershell -ExecutionPolicy Bypass -File ".\scripts\release.ps1"
+
+Before running:
+1. Bump <Version> in WorkReportTool.csproj (the script refuses to run if that version was already released on GitHub)
+2. Commit and push that change
+
+What it does: publishes a self-contained Release build, zips it, creates a matching GitHub release (tagged vX.Y.Z), and uploads the zip as the release asset.
