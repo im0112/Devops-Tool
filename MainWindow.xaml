@@ -1,0 +1,18 @@
+<Window x:Class="WorkReportTool.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:blazor="clr-namespace:Microsoft.AspNetCore.Components.WebView.Wpf;assembly=Microsoft.AspNetCore.Components.WebView.Wpf"
+        mc:Ignorable="d"
+        Title="DevOps Daily" Height="800" Width="1440" MinHeight="600" MinWidth="980"
+        Icon="Assets/app.ico"
+        Background="White">
+    <Grid Background="White">
+        <blazor:BlazorWebView x:Name="BlazorWebViewHost" HostPage="wwwroot\index.html" />
+        <!-- Covers the WebView2 surface with a plain WPF-rendered (so it's
+             immune to WebView2's own startup rendering glitches) white panel
+             until the page has actually finished loading, then gets hidden. -->
+        <Border x:Name="StartupOverlay" Background="White" />
+    </Grid>
+</Window>

@@ -1,0 +1,86 @@
+.date-picker-root {
+    position: relative;
+    display: inline-block;
+}
+
+.date-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 6px;
+    background: var(--mud-palette-background-grey);
+    padding: 6px 11px;
+    cursor: pointer;
+}
+
+.date-field-icon {
+    color: var(--mud-palette-text-secondary);
+}
+
+.date-popup-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+}
+
+.date-popup {
+    position: fixed;
+    z-index: 3001;
+    width: 240px;
+    background: var(--mud-palette-surface);
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    box-shadow: 0 4px 10px rgba(20, 20, 16, .08), 0 12px 28px rgba(20, 20, 16, .12);
+    padding: 8px;
+}
+
+.date-popup-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+    font-size: .875rem;
+    margin-bottom: 6px;
+}
+
+.date-popup-weekdays, .date-popup-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+}
+
+.date-popup-weekdays span {
+    text-align: center;
+    font-size: .7rem;
+    color: var(--mud-palette-text-secondary);
+    padding-bottom: 4px;
+}
+
+.date-popup-days button {
+    border: none;
+    background: transparent;
+    border-radius: 50%;
+    aspect-ratio: 1;
+    font-size: .8rem;
+    cursor: pointer;
+}
+
+.date-popup-days button:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.date-popup-days button.selected {
+    background: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
+    font-weight: 600;
+}
+
+.date-popup-days button.disabled {
+    color: var(--mud-palette-text-disabled);
+    cursor: not-allowed;
+}
+
+.date-popup-days button.disabled:hover {
+    background: transparent;
+}

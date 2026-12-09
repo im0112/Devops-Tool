@@ -1,0 +1,259 @@
+@using WorkReportTool.Domain.Abstractions
+@using WorkReportTool.Domain.Entities
+@inject IAppConfigProvider ConfigProvider
+@inject IAzureDevOpsClient AzureDevOpsClient
+@inject IFolderPickerService FolderPicker
+@inject AzureDevOpsSyncService SyncService
+@inject AppUpdateService UpdateService
+@inject ISnackbar Snackbar
+
+<div class="page-header">
+    <MudIcon Icon="@Icons.Material.Filled.Settings" />
+    <div>
+        <MudText Typo="Typo.h1" Class="mb-1">Settings</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            Connection to Azure DevOps and report output location
+        </MudText>
+    </div>
+</div>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Class="my-4" />
+}
+else
+{
+    <MudPaper Class="pa-4 mb-4" Elevation="3">
+        <MudText Typo="Typo.h6" Class="mb-4">Azure DevOps connection</MudText>
+        <MudGrid>
+            <MudItem xs="12">
+                <MudTextField T="string" @bind-Value="_baseUrl" Label="Organization URL"
+                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Dns"
+                              HelperText="Includes the collection and project, e.g. https://host/Collection/Project" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField T="string" @bind-Value="_personalAccessToken" Label="Personal access token"
+                              InputType="@(_showToken ? InputType.Text : InputType.Password)"
+                              Adornment="Adornment.End"
+                              AdornmentIcon="@(_showToken ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                              OnAdornmentClick="@(() => _showToken = !_showToken)"
+                              HelperText="Scope it to Work Items (Read) only — stored as plain text in config.json" />
+            </MudItem>
+            <MudItem xs="12" Class="d-flex align-center gap-3">
+                <MudButton Variant="Variant.Outlined" OnClick="TestConnectionAsync" Disabled="_testing">
+                    @(_testing ? "Testing..." : "Test connection")
+                </MudButton>
+                @if (_testResult is not null)
+                {
+                    <MudText Typo="Typo.body2" Color="@(_testSuccess ? Color.Success : Color.Error)">@_testResult</MudText>
+                }
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-4" Elevation="3">
+        <MudText Typo="Typo.h6" Class="mb-1">Sync</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-4" style="display:block">
+            How often Dashboard and Daily Report automatically refresh from Azure DevOps — "Manual" only refreshes when you click Sync now
+        </MudText>
+        <div class="pill-toggle">
+            @foreach (var option in SyncIntervalOptions)
+            {
+                <button type="button" class="@(_syncIntervalMinutes == option.Minutes ? "on" : "")"
+                        @onclick="() => _syncIntervalMinutes = option.Minutes">
+                    @option.Label
+                </button>
+            }
+        </div>
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-4" Elevation="3">
+        <MudText Typo="Typo.h6" Class="mb-4">Reports</MudText>
+        <MudGrid>
+            <MudItem xs="12">
+                <div style="display:flex; gap:8px; align-items:flex-start;">
+                    <div style="flex:1 1 auto; min-width:0;">
+                        <MudTextField T="string" @bind-Value="_outputFolder" Label="Output folder"
+                                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Folder"
+                                      HelperText="Leave blank to use the default Documents folder. Add {year}/{month} anywhere in the path to group reports by month, e.g. ...\WorkReportTool\{year}\{month}" />
+                    </div>
+                    <MudButton Variant="Variant.Outlined" OnClick="BrowseFolder" Class="mt-1">Browse…</MudButton>
+                </div>
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField T="string" @bind-Value="_fileNameTemplate" Label="File name"
+                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Description"
+                              HelperText="{date} is replaced with the report's date, e.g. daily-report-2026-11-03.md" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudSelect T="ParentTitleStrategy" @bind-Value="_defaultParentTitleStrategy" Label="Default title for 今日工作事項 items with a parent"
+                           HelperText="Only a starting point — any item's title edited by hand always keeps that instead">
+                    <MudSelectItem Value="ParentTitleStrategy.ParentTitle">Parent title</MudSelectItem>
+                    <MudSelectItem Value="ParentTitleStrategy.ParentTitlePlusChildTitle">Parent title + this title</MudSelectItem>
+                    <MudSelectItem Value="ParentTitleStrategy.ParentPrefixPlusChildTitle">Parent prefix + this title</MudSelectItem>
+                    <MudSelectItem Value="ParentTitleStrategy.RawTitle">This title only</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving">
+        Save
+    </MudButton>
+
+    <MudPaper Class="pa-4 mt-4" Elevation="3">
+        <MudText Typo="Typo.h6" Class="mb-4">About</MudText>
+        <MudText Typo="Typo.body2" Class="mb-3">Version @UpdateService.CurrentVersion</MudText>
+
+        @if (_updateInfo is { } update)
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-3">
+                Version @update.Version is available.
+                <MudLink Href="@update.ReleaseNotesUrl" Target="_blank" Class="ml-1">What's new</MudLink>
+            </MudAlert>
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="ApplyUpdateAsync" Disabled="_applyingUpdate">
+                @(_applyingUpdate ? "Updating…" : $"Update to {update.Version} & restart")
+            </MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Outlined" OnClick="CheckForUpdateAsync" Disabled="_checkingUpdate">
+                @(_checkingUpdate ? "Checking…" : "Check for updates")
+            </MudButton>
+            @if (_checkedOnce)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">You're up to date.</MudText>
+            }
+        }
+    </MudPaper>
+}
+
+@code {
+    private bool _loading = true;
+    private bool _saving;
+    private bool _showToken;
+    private bool _testing;
+    private bool _testSuccess;
+    private string? _testResult;
+    private string _baseUrl = "";
+    private string _personalAccessToken = "";
+    private string _outputFolder = "";
+    private string _fileNameTemplate = "";
+    private ParentTitleStrategy _defaultParentTitleStrategy = ParentTitleStrategy.ParentPrefixPlusChildTitle;
+    private int _syncIntervalMinutes = 15;
+    private AppUpdateInfo? _updateInfo;
+    private bool _checkingUpdate;
+    private bool _checkedOnce;
+    private bool _applyingUpdate;
+
+    private static readonly (int Minutes, string Label)[] SyncIntervalOptions =
+    [
+        (5, "5 min"),
+        (15, "15 min"),
+        (60, "1 hr"),
+        (0, "Manual"),
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var config = await ConfigProvider.LoadAsync();
+        _baseUrl = config.AzureDevOps.BaseUrl;
+        _personalAccessToken = config.AzureDevOps.PersonalAccessToken;
+        _outputFolder = config.Reports.OutputFolder;
+        _fileNameTemplate = config.Reports.FileNameTemplate;
+        _defaultParentTitleStrategy = config.Reports.DefaultParentTitleStrategy;
+        _syncIntervalMinutes = config.Sync.IntervalMinutes;
+        _loading = false;
+
+        // Best-effort, non-blocking — Settings shouldn't wait on a GitHub
+        // call just to render the rest of the page.
+        _ = CheckForUpdateAsync();
+    }
+
+    private async Task CheckForUpdateAsync()
+    {
+        _checkingUpdate = true;
+        StateHasChanged();
+        try
+        {
+            _updateInfo = await UpdateService.CheckForUpdateAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Couldn't check for updates: {ex.Message}", Severity.Warning);
+        }
+        finally
+        {
+            _checkingUpdate = false;
+            _checkedOnce = true;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ApplyUpdateAsync()
+    {
+        if (_updateInfo is null)
+        {
+            return;
+        }
+
+        _applyingUpdate = true;
+        StateHasChanged();
+        try
+        {
+            // Downloads the update and shuts the app down as its last step
+            // (a helper script relaunches it once the new files are in
+            // place) — this normally doesn't return.
+            await UpdateService.DownloadAndApplyUpdateAsync(_updateInfo);
+        }
+        catch (Exception ex)
+        {
+            _applyingUpdate = false;
+            Snackbar.Add($"Update failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void BrowseFolder()
+    {
+        var picked = FolderPicker.PickFolder(_outputFolder);
+        if (picked is not null)
+        {
+            _outputFolder = picked;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        var config = await ConfigProvider.LoadAsync();
+        await ConfigProvider.SaveAsync(new AppConfig
+        {
+            AzureDevOps = new AzureDevOpsConfig { BaseUrl = _baseUrl.Trim(), PersonalAccessToken = _personalAccessToken },
+            Sync = new SyncConfig { IntervalMinutes = _syncIntervalMinutes },
+            Reports = new ReportsConfig
+            {
+                DefaultTemplate = config.Reports.DefaultTemplate,
+                OutputFolder = _outputFolder.Trim(),
+                FileNameTemplate = string.IsNullOrWhiteSpace(_fileNameTemplate) ? "daily-report-{date}" : _fileNameTemplate.Trim(),
+                DefaultParentTitleStrategy = _defaultParentTitleStrategy,
+            },
+        });
+
+        // Otherwise a shortened interval wouldn't take effect until whenever
+        // the old, now-stale schedule happened to fire next.
+        await SyncService.RescheduleAutoSyncAsync();
+
+        _saving = false;
+        Snackbar.Add("Settings saved", Severity.Success);
+    }
+
+    private async Task TestConnectionAsync()
+    {
+        _testing = true;
+        _testResult = null;
+        var (success, message) = await AzureDevOpsClient.TestConnectionAsync(_baseUrl.Trim(), _personalAccessToken);
+        _testSuccess = success;
+        _testResult = message;
+        _testing = false;
+    }
+}

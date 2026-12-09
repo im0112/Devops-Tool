@@ -1,0 +1,855 @@
+@using System.Diagnostics
+@using WorkReportTool.Domain.Abstractions
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject DailyReportService ReportService
+@inject AzureDevOpsSyncService SyncService
+@inject IWorkItemAnnotationRepository AnnotationRepository
+@inject IWorkItemDailyAnnotationRepository DailyAnnotationRepository
+@inject IAssignedItemRepository AssignedItemRepository
+@inject IAppConfigProvider ConfigProvider
+@inject IReportTemplateRepository TemplateRepository
+@inject ISnackbar Snackbar
+
+<MudPaper Class="pa-4" Elevation="3">
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-4">
+        <div>
+            <MudText Typo="Typo.h6">Daily report</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">Today's work items and your running assigned list</MudText>
+        </div>
+        <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Size="Size.Small" OnClick="() => ShiftDateAsync(-1)" />
+            <SimpleDatePicker Value="_selectedDate" ValueChanged="OnDateChangedAsync" />
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" OnClick="() => ShiftDateAsync(1)" />
+        </MudStack>
+    </MudStack>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Class="my-4" />
+    }
+    else if (_loadError is not null)
+    {
+        <MudAlert Severity="Severity.Error">@_loadError</MudAlert>
+    }
+    else if (_model is not null)
+    {
+        <div class="ledger-section">
+            <h3>今日工作事項</h3>
+            <div class="hint">ID syncs automatically — click the title to edit it, set % and status by hand</div>
+            <div class="log-list">
+                @foreach (var item in _model.TodayItems)
+                {
+                    <div class="log-row">
+                        <span class="num mono">@item.Index</span>
+                        <div class="body">
+                            <button type="button" class="id-link mono" @onclick="() => OpenWorkItem(item.Id)">#@item.Id</button> —
+                            @if (_editingTitleWorkItemId == item.Id)
+                            {
+                                <div class="title-edit-wrap">
+                                    <div class="popup-overlay" @onclick="() => SaveCustomTitleAsync(item.Id)"></div>
+                                    <input class="title-edit-input" value="@_editTitleDraft"
+                                           @oninput="@((ChangeEventArgs e) => _editTitleDraft = e.Value?.ToString() ?? "")"
+                                           @onblur="() => SaveCustomTitleAsync(item.Id)"
+                                           @onclick="() => _titleSuggestionsOpenForWorkItemId = null"
+                                           @onclick:stopPropagation="true" />
+                                    @if (!string.IsNullOrWhiteSpace(item.ParentTitle))
+                                    {
+                                        <div class="title-suggestion-anchor">
+                                            <button type="button" class="title-suggestion-trigger"
+                                                    @onmousedown:preventDefault="true"
+                                                    @onclick:stopPropagation="true"
+                                                    @onclick="() => ToggleTitleSuggestions(item.Id)">
+                                                Suggest a title
+                                                <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" />
+                                            </button>
+                                            @if (_titleSuggestionsOpenForWorkItemId == item.Id)
+                                            {
+                                                <div class="title-suggestion-popup" @onclick:stopPropagation="true">
+                                                    <button type="button" class="title-suggestion-option"
+                                                            @onmousedown:preventDefault="true"
+                                                            @onclick="() => ApplySuggestedTitleAsync(item.Id, item.ParentTitle!)">
+                                                        <span class="title-suggestion-label">Parent title</span>
+                                                        <span class="title-suggestion-preview">@item.ParentTitle</span>
+                                                    </button>
+                                                    @{ var titlePlusTitle = ParentTitleComposer.Compose(ParentTitleStrategy.ParentTitlePlusChildTitle, item.ParentTitle, item.Title)!; }
+                                                    <button type="button" class="title-suggestion-option"
+                                                            @onmousedown:preventDefault="true"
+                                                            @onclick="() => ApplySuggestedTitleAsync(item.Id, titlePlusTitle)">
+                                                        <span class="title-suggestion-label">Parent title + this title</span>
+                                                        <span class="title-suggestion-preview">@titlePlusTitle</span>
+                                                    </button>
+                                                    @if (ParentTitleComposer.BuildPrefixed(item.ParentTitle!, item.Title) is { } prefixed)
+                                                    {
+                                                        <button type="button" class="title-suggestion-option"
+                                                                @onmousedown:preventDefault="true"
+                                                                @onclick="() => ApplySuggestedTitleAsync(item.Id, prefixed)">
+                                                            <span class="title-suggestion-label">Parent prefix + this title</span>
+                                                            <span class="title-suggestion-preview">@prefixed</span>
+                                                        </button>
+                                                    }
+                                                    <button type="button" class="title-suggestion-option"
+                                                            @onmousedown:preventDefault="true"
+                                                            @onclick="() => ApplySuggestedTitleAsync(item.Id, item.Title)">
+                                                        <span class="title-suggestion-label">This title only</span>
+                                                        <span class="title-suggestion-preview">@item.Title</span>
+                                                    </button>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="title-editable" title="Click to edit the title used in the export" @onclick="() => StartEditingTitle(item.Id, item.ExportTitle)">@item.ExportTitle</span>
+                            }
+                            <span class="pct-stepper">
+                                (<button type="button" class="pct-btn" @onclick="() => AdjustPercentAsync(item.Id, -10)">−</button>
+                                <span class="pct-value mono">@item.Percent%</span>
+                                <button type="button" class="pct-btn" @onclick="() => AdjustPercentAsync(item.Id, 10)">+</button>)
+                            </span>
+                            <span class="hours-value mono">今日+@(item.HoursToday.ToString("0.#"))h（累計@(item.Hours.ToString("0.#"))h）</span>
+                            <span class="tag-wrap">
+                                <button type="button" class="tag-editable @(string.IsNullOrEmpty(item.Status) ? "unset" : "")"
+                                        @onclick="() => ToggleStatusMenu(item.Id)">
+                                    @(string.IsNullOrEmpty(item.Status) ? "+ status" : item.Status)
+                                </button>
+                                @if (_openStatusMenuForWorkItemId == item.Id)
+                                {
+                                    <div class="popup-overlay" @onclick="CloseStatusMenu"></div>
+                                    <div class="tag-popup" @onclick:stopPropagation="true">
+                                        @foreach (var status in StatusOptions)
+                                        {
+                                            <button type="button" class="tag-popup-option" @onclick="() => SetStatusAsync(item.Id, status)">@status</button>
+                                        }
+                                        <button type="button" class="tag-popup-option tag-popup-option-clear" @onclick="() => SetStatusAsync(item.Id, string.Empty)">+ status</button>
+                                    </div>
+                                }
+                            </span>
+                            @if (item.ParentId is not null)
+                            {
+                                <div class="parent-hint">
+                                    ↳ 需求
+                                    <span class="parent-hint-clickable" title="Open in Azure DevOps"
+                                          @onclick="() => OpenWorkItem(item.ParentId!.Value)">#@item.ParentId</span>
+                                    ：@item.ParentTitle
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <MudDivider Class="my-4" />
+
+        <div class="ledger-section">
+            <h3>交辦事項</h3>
+            <div class="hint">Checked in but not yet confirmed live — tick off once deployed to production</div>
+            <div class="log-list" @ref="_assignedListElement" @key="_listRenderGeneration">
+                @foreach (var item in _model.AssignedItems)
+                {
+                    <div @key="item.LocalId" class="log-row" data-drag-id="@item.LocalId">
+                        <span class="drag-handle" title="Drag to reorder">
+                            <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" />
+                        </span>
+                        <span class="num mono">@item.Index</span>
+                        <div class="body">
+                            <span class="mono">
+                                @if (item.Id is not null)
+                                {
+                                    <button type="button" class="id-link" @onclick="() => OpenWorkItem(item.Id.Value)">@item.Id</button>
+                                }
+                                @(BuildTicketAndSiteSuffix(item))
+                            </span>
+                            — @(item.Title)，
+                            <label class="checkin-row-toggle">
+                                <input type="checkbox" checked="@(item.CheckinDate is not null)"
+                                       @onchange="@((ChangeEventArgs e) => ToggleCheckedInAsync(item.LocalId, (bool)(e.Value ?? false)))" />
+                                @if (item.CheckinDate is not null)
+                                {
+                                    @:@(item.CheckinDate)已簽入
+                                }
+                                else
+                                {
+                                    @:未簽入
+                                }
+                            </label>
+                            （@(item.CreatedDate)）
+                        </div>
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAssignedItemAsync(item.LocalId))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => DeleteAssignedItemAsync(item.LocalId))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" OnClick="@(() => MarkDeployedAsync(item.LocalId))" />
+                    </div>
+                    @if (_editingLocalId == item.LocalId)
+                    {
+                        <div class="log-add-form">
+                            <MudGrid>
+                                <MudItem xs="4"><MudTextField T="string" @bind-Value="_newWorkItemId" Label="Work item ID" /></MudItem>
+                                <MudItem xs="4"><MudTextField T="string" @bind-Value="_newTicketRef" Label="Ticket ref" /></MudItem>
+                                <MudItem xs="4">
+                                    <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_newSites" Label="Site">
+                                        <MudSelectItem Value="@("山3")">山3（簡站）站</MudSelectItem>
+                                        <MudSelectItem Value="@("山5")">山5（繁站）站</MudSelectItem>
+                                        <MudSelectItem Value="@("海1")">海1站</MudSelectItem>
+                                    </MudSelect>
+                                </MudItem>
+                                <MudItem xs="12"><MudTextField T="string" @bind-Value="_newDescription" Label="Description" /></MudItem>
+                            </MudGrid>
+                            <div class="checkin-grid mt-3">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="checkin-grid-label-created">Ticket created on</MudText>
+                                <label class="checkin-toggle checkin-grid-label-checkin">
+                                    <input type="checkbox" checked="@_newIsCheckedIn" @onchange="@((ChangeEventArgs e) => _newIsCheckedIn = (bool)(e.Value ?? false))" />
+                                    Checked in on
+                                </label>
+
+                                <div class="checkin-grid-field-created">
+                                    <SimpleDatePicker Value="_newCreatedDate" ValueChanged="OnCreatedDateChanged" />
+                                </div>
+                                <div class="checkin-grid-field-checkin">
+                                    @if (_newIsCheckedIn)
+                                    {
+                                        <SimpleDatePicker Value="_newCheckedInDate" ValueChanged="@(d => _newCheckedInDate = d)" MinDate="_newCreatedDate" />
+                                    }
+                                    else
+                                    {
+                                        <div class="date-field-placeholder">
+                                            <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Small" />
+                                            <span class="mono">—</span>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="checkin-grid-actions">
+                                    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAssignedItemAsync">Save</MudButton>
+                                    <MudButton OnClick="CancelEdit">Cancel</MudButton>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+
+        <div class="mt-2">
+            <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="ToggleAddForm">
+                Add item
+            </MudButton>
+        </div>
+
+        @if (_showAddForm && _editingLocalId is null)
+        {
+            <div class="log-add-form">
+                <MudGrid>
+                    <MudItem xs="4"><MudTextField T="string" @bind-Value="_newWorkItemId" Label="Work item ID" /></MudItem>
+                    <MudItem xs="4"><MudTextField T="string" @bind-Value="_newTicketRef" Label="Ticket ref" /></MudItem>
+                    <MudItem xs="4">
+                        <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_newSites" Label="Site">
+                            <MudSelectItem Value="@("山3")">山3（簡站）站</MudSelectItem>
+                            <MudSelectItem Value="@("山5")">山5（繁站）站</MudSelectItem>
+                            <MudSelectItem Value="@("海1")">海1站</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12"><MudTextField T="string" @bind-Value="_newDescription" Label="Description" /></MudItem>
+                </MudGrid>
+                <div class="checkin-grid mt-3">
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="checkin-grid-label-created">Ticket created on</MudText>
+                    <label class="checkin-toggle checkin-grid-label-checkin">
+                        <input type="checkbox" checked="@_newIsCheckedIn" @onchange="@((ChangeEventArgs e) => _newIsCheckedIn = (bool)(e.Value ?? false))" />
+                        Checked in on
+                    </label>
+
+                    <div class="checkin-grid-field-created">
+                        <SimpleDatePicker Value="_newCreatedDate" ValueChanged="OnCreatedDateChanged" />
+                    </div>
+                    <div class="checkin-grid-field-checkin">
+                        @if (_newIsCheckedIn)
+                        {
+                            <SimpleDatePicker Value="_newCheckedInDate" ValueChanged="@(d => _newCheckedInDate = d)" MinDate="_newCreatedDate" />
+                        }
+                        else
+                        {
+                            <div class="date-field-placeholder">
+                                <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Small" />
+                                <span class="mono">—</span>
+                            </div>
+                        }
+                    </div>
+                    <div class="checkin-grid-actions">
+                        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAssignedItemAsync">Add</MudButton>
+                        <MudButton OnClick="@(() => _showAddForm = false)">Cancel</MudButton>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="mt-4">
+            <MudButton Color="Color.Secondary" Variant="Variant.Filled" OnClick="GenerateAsync" StartIcon="@Icons.Material.Filled.Download">
+                Generate &amp; export .md
+            </MudButton>
+        </div>
+    }
+</MudPaper>
+
+@code {
+    private static readonly string[] StatusOptions = ["已簽入", "已擱置"];
+
+    private DateOnly _selectedDate = DateOnly.FromDateTime(DateTime.Today);
+    // Starts true (not set in OnInitializedAsync) so the component's very
+    // first render — before OnInitializedAsync's first await even
+    // completes — already shows the spinner instead of a blank gap.
+    private bool _loading = true;
+    private string? _loadError;
+    private DailyReportModel? _model;
+    private int? _openStatusMenuForWorkItemId;
+    private int? _editingTitleWorkItemId;
+    private string _editTitleDraft = "";
+    private int? _titleSuggestionsOpenForWorkItemId;
+    private ElementReference _assignedListElement;
+    private string? _dragReorderHandle;
+    private DotNetObjectReference<DailyReportPanel>? _dragReorderDotNetRef;
+    // Bumped after every drag reorder and used as the list's own @key, so
+    // Blazor fully discards and rebuilds that DOM subtree on the next
+    // render instead of diffing against it. dragReorder.js moves the actual
+    // row elements with raw insertBefore/appendChild calls, which Blazor
+    // never finds out about — left alone, its tracked DOM can drift out of
+    // sync with reality, and a later removal (e.g. marking a row deployed)
+    // can silently fail to show on screen even though the data is correct.
+    private int _listRenderGeneration;
+
+    private bool _showAddForm;
+    // Non-null while editing an existing row (set by EditAssignedItemAsync)
+    // — SaveAssignedItemAsync uses this to decide whether the form fields
+    // below should become a new row or overwrite this one.
+    private int? _editingLocalId;
+    private string _newWorkItemId = "";
+    private string _newTicketRef = "";
+    private IReadOnlyCollection<string> _newSites = [];
+    private string _newDescription = "";
+    private bool _newIsCheckedIn;
+    private DateOnly _newCheckedInDate = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly _newCreatedDate = DateOnly.FromDateTime(DateTime.Today);
+    private string _adoBaseUrl = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var config = await ConfigProvider.LoadAsync();
+        _adoBaseUrl = config.AzureDevOps.BaseUrl.TrimEnd('/');
+        SyncService.Synced += OnSynced;
+        await LoadAsync();
+    }
+
+    // Without this, a sync that completes while this page is already open
+    // (an auto-sync tick, or "Sync now" clicked from another page) never
+    // shows up here until something else forces a reload — e.g. switching
+    // to Dashboard and back, which was the actual bug report.
+    private void OnSynced()
+    {
+        if (_selectedDate == DateOnly.FromDateTime(DateTime.Today) && SyncService.TodayReport is { } refreshed)
+        {
+            _model = refreshed;
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void OpenWorkItem(int workItemId)
+    {
+        if (string.IsNullOrWhiteSpace(_adoBaseUrl))
+        {
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo($"{_adoBaseUrl}/_workitems/edit/{workItemId}") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Couldn't open ticket: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _loadError = null;
+        try
+        {
+            if (_selectedDate == DateOnly.FromDateTime(DateTime.Today))
+            {
+                // Today specifically is cached (shared with Dashboard) so
+                // switching tabs doesn't re-hit ADO every time — only an
+                // explicit "Sync now" or the auto-sync interval refreshes it.
+                // Past dates are navigated to intentionally and rarely, so
+                // they're fetched directly every time, same as before.
+                await SyncService.EnsureSyncedAsync();
+                _model = SyncService.TodayReport ?? await ReportService.BuildTodayReportAsync(_selectedDate);
+            }
+            else
+            {
+                _model = await ReportService.BuildTodayReportAsync(_selectedDate);
+            }
+        }
+        catch (Exception ex)
+        {
+            _loadError = $"Couldn't load today's items: {ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnDateChangedAsync(DateOnly date)
+    {
+        _selectedDate = date;
+        return LoadAsync();
+    }
+
+    private Task ShiftDateAsync(int days) => OnDateChangedAsync(_selectedDate.AddDays(days));
+
+    private void ToggleStatusMenu(int workItemId) =>
+        _openStatusMenuForWorkItemId = _openStatusMenuForWorkItemId == workItemId ? null : workItemId;
+
+    private void CloseStatusMenu() => _openStatusMenuForWorkItemId = null;
+
+    private void StartEditingTitle(int workItemId, string currentValue)
+    {
+        _editingTitleWorkItemId = workItemId;
+        _editTitleDraft = currentValue;
+    }
+
+    private async Task SaveCustomTitleAsync(int workItemId)
+    {
+        var annotation = await AnnotationRepository.GetAsync(workItemId) ?? new WorkItemAnnotation { WorkItemId = workItemId };
+        annotation.CustomTitle = string.IsNullOrWhiteSpace(_editTitleDraft) ? null : _editTitleDraft.Trim();
+        await AnnotationRepository.UpsertAsync(annotation);
+        _editingTitleWorkItemId = null;
+        _titleSuggestionsOpenForWorkItemId = null;
+
+        await UpdateLocalTodayItemAsync(workItemId, item => item with
+        {
+            ExportTitle = string.IsNullOrWhiteSpace(annotation.CustomTitle) ? item.Title : annotation.CustomTitle,
+        });
+    }
+
+    private void ToggleTitleSuggestions(int workItemId) =>
+        _titleSuggestionsOpenForWorkItemId = _titleSuggestionsOpenForWorkItemId == workItemId ? null : workItemId;
+
+    // Suggestion buttons (Use parent title / + this title / prefix + this
+    // title) save right away rather than just filling the draft — picking
+    // one of these is already a complete decision, so there's no reason to
+    // make the user additionally click away to commit it.
+    private Task ApplySuggestedTitleAsync(int workItemId, string suggestion)
+    {
+        _editTitleDraft = suggestion;
+        return SaveCustomTitleAsync(workItemId);
+    }
+
+    private async Task SetStatusAsync(int workItemId, string status)
+    {
+        var annotation = await DailyAnnotationRepository.GetAsync(workItemId, _selectedDate)
+            ?? new WorkItemDailyAnnotation { WorkItemId = workItemId, Date = _selectedDate };
+        annotation.Status = status;
+        await DailyAnnotationRepository.UpsertAsync(annotation);
+        _openStatusMenuForWorkItemId = null;
+        await UpdateLocalTodayItemAsync(workItemId, item => item with { Status = status });
+    }
+
+    private async Task AdjustPercentAsync(int workItemId, int delta)
+    {
+        var annotation = await DailyAnnotationRepository.GetAsync(workItemId, _selectedDate)
+            ?? new WorkItemDailyAnnotation { WorkItemId = workItemId, Date = _selectedDate };
+        var updated = Math.Clamp((annotation.PercentComplete ?? 0) + delta, 0, 100);
+        annotation.PercentComplete = updated;
+        await DailyAnnotationRepository.UpsertAsync(annotation);
+        await UpdateLocalTodayItemAsync(workItemId, item => item with { Percent = updated });
+    }
+
+    private async Task UpdateLocalTodayItemAsync(int workItemId, Func<TodayItemModel, TodayItemModel> update)
+    {
+        if (_model is null)
+        {
+            return;
+        }
+
+        var items = _model.TodayItems.Select(item => item.Id == workItemId ? update(item) : item).ToList();
+        _model = _model with { TodayItems = items };
+        await SyncCachedTodayReportAsync();
+    }
+
+    private async Task ToggleCheckedInAsync(int localId, bool isChecked)
+    {
+        var newDate = isChecked ? DateOnly.FromDateTime(DateTime.Today) : (DateOnly?)null;
+        await AssignedItemRepository.SetCheckedInOnAsync(localId, newDate);
+        await UpdateLocalAssignedItemAsync(localId, item => item with { CheckinDate = newDate?.ToString("MM/dd") });
+    }
+
+    private async Task UpdateLocalAssignedItemAsync(int localId, Func<AssignedItemModel, AssignedItemModel> update)
+    {
+        if (_model is null)
+        {
+            return;
+        }
+
+        var items = _model.AssignedItems.Select(item => item.LocalId == localId ? update(item) : item).ToList();
+        _model = _model with { AssignedItems = items };
+        await SyncCachedTodayReportAsync();
+    }
+
+    /// <summary>
+    /// Mirrors a local annotation edit into the shared cache when viewing
+    /// today — see <see cref="AzureDevOpsSyncService.UpdateTodayReportAsync"/>.
+    /// </summary>
+    private async Task SyncCachedTodayReportAsync()
+    {
+        if (_model is not null && _selectedDate == DateOnly.FromDateTime(DateTime.Today))
+        {
+            await SyncService.UpdateTodayReportAsync(_model);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Not gated on firstRender: the list only exists in the DOM once
+        // _model has loaded (it's behind a loading placeholder), which can
+        // land on a later render than the very first one — e.g. when the
+        // initial load is a slow live Azure DevOps sync rather than a fast
+        // cache hit. Retrying here until the element actually exists avoids
+        // passing an unset ElementReference to JS, which throws instead of
+        // attaching the drag handlers at all.
+        if (_dragReorderHandle is null && _model is not null)
+        {
+            _dragReorderDotNetRef ??= DotNetObjectReference.Create(this);
+            _dragReorderHandle = await JS.InvokeAsync<string>(
+                "workReportToolDragReorder.attach", _assignedListElement, _dragReorderDotNetRef);
+        }
+    }
+
+    /// <summary>
+    /// Called from dragReorder.js once a pointer-based drag ends — JS moves
+    /// the row elements live during the drag and reports the final DOM order
+    /// of LocalIds here, so this just needs to re-map that order onto the
+    /// model (not reduce it to a single dragged/target pair, since the row
+    /// may have passed several others while being dragged).
+    /// </summary>
+    [JSInvokable]
+    public async Task OnReorderedFromJs(int[] orderedLocalIds)
+    {
+        if (_model is null)
+        {
+            return;
+        }
+
+        var itemsByLocalId = _model.AssignedItems.ToDictionary(i => i.LocalId);
+        var reordered = orderedLocalIds
+            .Where(itemsByLocalId.ContainsKey)
+            .Select((localId, i) => itemsByLocalId[localId] with { Index = i + 1 })
+            .ToList();
+
+        if (reordered.Count != _model.AssignedItems.Count)
+        {
+            return; // shouldn't happen, but don't silently drop items if JS and C# disagree on the set
+        }
+
+        _model = _model with { AssignedItems = reordered };
+
+        // Force the list's DOM to be rebuilt from scratch on the next
+        // render (see the _listRenderGeneration field comment) instead of
+        // diffed against what JS already rearranged, and re-attach the drag
+        // handlers to the fresh element afterward via OnAfterRenderAsync.
+        _listRenderGeneration++;
+        if (_dragReorderHandle is not null)
+        {
+            await JS.InvokeVoidAsync("workReportToolDragReorder.detach", _dragReorderHandle);
+            _dragReorderHandle = null;
+        }
+
+        // [JSInvokable] methods called from JS don't auto-trigger a render
+        // the way UI event callbacks do — without this, the row text (index
+        // numbers) stays stale until something else forces a re-render,
+        // even though JS already moved the actual DOM nodes into place.
+        await InvokeAsync(StateHasChanged);
+
+        await AssignedItemRepository.UpdateSortOrderAsync(reordered.Select(i => i.LocalId).ToList());
+        await SyncCachedTodayReportAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        SyncService.Synced -= OnSynced;
+
+        if (_dragReorderHandle is not null)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("workReportToolDragReorder.detach", _dragReorderHandle);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The WebView/circuit is already tearing down — nothing to clean up.
+            }
+        }
+
+        _dragReorderDotNetRef?.Dispose();
+    }
+
+    /// <summary>
+    /// Re-reads just the 交辦事項 list from the (local, no-ADO-call) database
+    /// and rebuilds <see cref="_model"/>'s AssignedItems from it — used after
+    /// marking an item deployed or undoing that, since those REMOVE/restore
+    /// an item rather than edit one of its fields, so there's no single item
+    /// for <see cref="UpdateLocalAssignedItemAsync"/> to patch in place.
+    /// Deliberately not a full <see cref="LoadAsync"/>: that would re-read
+    /// today's cached ADO snapshot (untouched by this purely-local change)
+    /// instead of reflecting the deploy/undo that just happened.
+    /// </summary>
+    private async Task RefreshAssignedItemsAsync()
+    {
+        if (_model is null)
+        {
+            return;
+        }
+
+        var pending = await AssignedItemRepository.GetPendingAsync();
+        var assignedItems = pending
+            .Select((item, index) => new AssignedItemModel(
+                Index: index + 1,
+                LocalId: item.Id,
+                Id: item.WorkItemId,
+                TicketRef: item.TicketRef,
+                Site: item.Site,
+                Title: item.Description,
+                CheckinDate: item.CheckedInOn?.ToString("MM/dd"),
+                CreatedDate: item.CreatedOn?.ToString("MM/dd")))
+            .ToList();
+
+        _model = _model with { AssignedItems = assignedItems };
+        await SyncCachedTodayReportAsync();
+    }
+
+    // Built as one plain string rather than split across @if blocks in the
+    // markup — Razor's whitespace trimming around @if is inconsistent
+    // depending on whether the block renders, which was producing " - " in
+    // some rows and "- " (or "  - ") in others for the exact same template.
+    private static string BuildTicketAndSiteSuffix(AssignedItemModel item)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(item.TicketRef))
+        {
+            parts.Add(item.TicketRef);
+        }
+        parts.Add(item.Site);
+        return " - " + string.Join(" - ", parts);
+    }
+
+    private async Task MarkDeployedAsync(int localId)
+    {
+        await AssignedItemRepository.MarkDeployedAsync(localId);
+        await RefreshAssignedItemsAsync();
+
+        // Dismiss any still-showing toast from a previous deploy before
+        // adding the new one, so there's always exactly one on screen with
+        // its own full timer — PreventDuplicates:false (App.xaml.cs) stopped
+        // a repeat click from inheriting an old toast's almost-expired timer,
+        // but without this it stacks a new toast under the old one instead.
+        Snackbar.Clear();
+        Snackbar.Add("Marked as deployed", Severity.Success, options =>
+        {
+            options.Action = "Undo";
+            // MudBlazor defaults RequireInteraction to true whenever an
+            // Action is set (so an Undo button isn't missed) — but that
+            // means it never auto-dismisses. Overriding back to the normal
+            // timed auto-hide; Undo stays available for as long as it's shown.
+            options.RequireInteraction = false;
+            options.OnClick = async _ =>
+            {
+                await AssignedItemRepository.RestoreAsync(localId);
+                await RefreshAssignedItemsAsync();
+                StateHasChanged();
+            };
+        });
+    }
+
+    // Explicit lookup rather than a generalized merge rule — there are only
+    // ever 3 sites, and the user wants specific shorthand for each
+    // combination (e.g. both mountain sites -> "山35", all three -> "山海")
+    // rather than something a general algorithm would derive on its own.
+    private static string CombineSites(IEnumerable<string> selected)
+    {
+        var set = selected.ToHashSet();
+        var has3 = set.Contains("山3");
+        var has5 = set.Contains("山5");
+        var has1 = set.Contains("海1");
+
+        return (has3, has5, has1) switch
+        {
+            (true, true, true) => "山海",
+            (true, true, false) => "山35",
+            (true, false, true) => "山3海1",
+            (false, true, true) => "山5海1",
+            (true, false, false) => "山3",
+            (false, true, false) => "山5",
+            (false, false, true) => "海1",
+            _ => "",
+        };
+    }
+
+    // Reverse of CombineSites, for re-populating the multi-select when
+    // editing a row — only recognizes the exact combinations CombineSites
+    // can produce, so a pre-existing row with some other site text (from
+    // before this feature, or typed in some other way) just shows no site
+    // pre-selected rather than guessing.
+    private static IReadOnlyCollection<string> DecomposeSites(string combined) => combined switch
+    {
+        "山海" => ["山3", "山5", "海1"],
+        "山35" => ["山3", "山5"],
+        "山3海1" => ["山3", "海1"],
+        "山5海1" => ["山5", "海1"],
+        "山3" => ["山3"],
+        "山5" => ["山5"],
+        "海1" => ["海1"],
+        _ => [],
+    };
+
+    private void ToggleAddForm()
+    {
+        if (_showAddForm)
+        {
+            _showAddForm = false;
+            return;
+        }
+
+        ResetAddForm();
+        _showAddForm = true;
+    }
+
+    private void ResetAddForm()
+    {
+        _editingLocalId = null;
+        (_newWorkItemId, _newTicketRef, _newDescription) = ("", "", "");
+        _newSites = [];
+        _newIsCheckedIn = false;
+        _newCheckedInDate = DateOnly.FromDateTime(DateTime.Today);
+        _newCreatedDate = DateOnly.FromDateTime(DateTime.Today);
+    }
+
+    private void OnCreatedDateChanged(DateOnly date)
+    {
+        _newCreatedDate = date;
+        // A ticket can't be checked in before it was created — if the
+        // created date moves past an already-picked checked-in date, pull
+        // the checked-in date forward to match rather than leaving it in an
+        // impossible state.
+        if (_newCheckedInDate < _newCreatedDate)
+        {
+            _newCheckedInDate = _newCreatedDate;
+        }
+    }
+
+    private async Task EditAssignedItemAsync(int localId)
+    {
+        if (_editingLocalId == localId)
+        {
+            // Clicking Edit again on the row that's already open closes it.
+            CancelEdit();
+            return;
+        }
+
+        var item = await AssignedItemRepository.GetByIdAsync(localId);
+        if (item is null)
+        {
+            return;
+        }
+
+        // Shows inline directly under this row (see the markup inside the
+        // @foreach) rather than redirecting to the bottom Add section —
+        // close that one if it happened to be open, so only one form shows
+        // at a time.
+        _showAddForm = false;
+
+        _editingLocalId = localId;
+        _newWorkItemId = item.WorkItemId?.ToString() ?? "";
+        _newTicketRef = item.TicketRef ?? "";
+        _newSites = DecomposeSites(item.Site);
+        _newDescription = item.Description;
+        _newIsCheckedIn = item.CheckedInOn is not null;
+        _newCheckedInDate = item.CheckedInOn ?? DateOnly.FromDateTime(DateTime.Today);
+        _newCreatedDate = item.CreatedOn ?? DateOnly.FromDateTime(DateTime.Today);
+    }
+
+    private void CancelEdit() => ResetAddForm();
+
+    private async Task DeleteAssignedItemAsync(int localId)
+    {
+        await AssignedItemRepository.DeleteAsync(localId);
+        if (_editingLocalId == localId)
+        {
+            ResetAddForm();
+            _showAddForm = false;
+        }
+
+        await RefreshAssignedItemsAsync();
+        Snackbar.Add("Deleted", Severity.Success);
+    }
+
+    private async Task SaveAssignedItemAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newDescription))
+        {
+            return;
+        }
+
+        // Backstop for the picker's own min-date restriction — a ticket
+        // can't be checked in before it was created.
+        if (_newIsCheckedIn && _newCheckedInDate < _newCreatedDate)
+        {
+            Snackbar.Add("Checked-in date can't be before the created date", Severity.Error);
+            return;
+        }
+
+        var workItemId = int.TryParse(_newWorkItemId, out var id) ? id : (int?)null;
+        var ticketRef = string.IsNullOrWhiteSpace(_newTicketRef) ? null : _newTicketRef;
+        var site = CombineSites(_newSites);
+        DateOnly? checkedInOn = _newIsCheckedIn ? _newCheckedInDate : null;
+
+        if (_editingLocalId is { } editingId)
+        {
+            await AssignedItemRepository.UpdateAsync(new AssignedItem
+            {
+                Id = editingId,
+                WorkItemId = workItemId,
+                TicketRef = ticketRef,
+                Site = site,
+                Description = _newDescription,
+                CheckedInOn = checkedInOn,
+                CreatedOn = _newCreatedDate,
+            });
+        }
+        else
+        {
+            await AssignedItemRepository.AddAsync(new AssignedItem
+            {
+                WorkItemId = workItemId,
+                TicketRef = ticketRef,
+                Site = site,
+                Description = _newDescription,
+                CheckedInOn = checkedInOn,
+                CreatedOn = _newCreatedDate,
+            });
+        }
+
+        ResetAddForm();
+        _showAddForm = false;
+        await RefreshAssignedItemsAsync();
+    }
+
+    private async Task GenerateAsync()
+    {
+        var saved = await TemplateRepository.GetAsync(DefaultReportTemplates.DailyReportKey);
+        var template = saved?.Source ?? DefaultReportTemplates.DailyReport;
+
+        var exportedPath = await ReportService.GenerateAndExportAsync(template, _selectedDate);
+        Snackbar.Add($"Exported to {exportedPath}", Severity.Success);
+    }
+}

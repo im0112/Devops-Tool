@@ -1,0 +1,213 @@
+@using WorkReportTool.Domain.Abstractions
+@using WorkReportTool.Domain.Entities
+@inject IReportTemplateRepository TemplateRepository
+@inject IReportTemplateRenderer Renderer
+@inject ISnackbar Snackbar
+
+<div class="page-header">
+    <MudIcon Icon="@Icons.Material.Filled.Code" />
+    <div>
+        <MudText Typo="Typo.h1" Class="mb-1">Report templates</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            Customize what a generated report looks like, preview the Markdown output live
+        </MudText>
+    </div>
+</div>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Class="my-4" />
+}
+else
+{
+    <div class="tmpl-layout">
+        <div class="tmpl-list">
+            <div class="tmpl-list-item active">
+                <span class="name">Daily Report</span>
+                <span class="tag">Used by Daily Report</span>
+            </div>
+            @foreach (var name in PlaceholderTemplates)
+            {
+                <div class="tmpl-list-item disabled" title="Not wired up yet — Daily Report is the only functional template today">
+                    <span class="name">@name</span>
+                    <span class="tag">Coming soon</span>
+                </div>
+            }
+        </div>
+
+        <div class="tmpl-panes">
+            <div class="tmpl-pane">
+                <div class="tmpl-pane-head">
+                    <span>Template source, Scriban</span>
+                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ResetToDefault">Reset to default</MudButton>
+                </div>
+                <textarea class="tmpl-editor mono" spellcheck="false"
+                          value="@_source" @oninput="OnSourceChanged"></textarea>
+            </div>
+
+            <div class="tmpl-pane">
+                <div class="tmpl-pane-head">
+                    <span>Live preview</span>
+                    <span>@_previewDate data</span>
+                </div>
+                <div class="tmpl-preview">
+                    @if (_previewError is not null)
+                    {
+                        <MudAlert Severity="Severity.Error" Dense="true">@_previewError</MudAlert>
+                    }
+                    else
+                    {
+                        <pre class="tmpl-preview-text mono">@_previewText</pre>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving" Class="mt-4">
+        Save
+    </MudButton>
+
+    <MudExpansionPanels Class="mt-4" Elevation="0" Outlined="true">
+        <MudExpansionPanel Text="What do these placeholders mean?">
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                This template is Scriban — text with <code class="mono">{{ }}</code> placeholders filled in
+                from the report's data. <code class="mono">{{ for x in list }} ... {{ end }}</code> repeats
+                the text between them once per item in the list; <code class="mono">{{ if cond }} ... {{ end }}</code>
+                includes text only when the condition is true.
+            </MudText>
+
+            <MudText Typo="Typo.subtitle2" Class="mb-1">Report-level</MudText>
+            <table class="tmpl-ref-table mono mb-3">
+                <tbody>
+                    <tr><td>{{ today }}</td><td class="desc">The report's date, e.g. 11/03</td></tr>
+                </tbody>
+            </table>
+
+            <MudText Typo="Typo.subtitle2" Class="mb-1">Inside {{ for item in today_items }} — 今日工作事項</MudText>
+            <table class="tmpl-ref-table mono mb-3">
+                <tbody>
+                    <tr><td>{{ item.index }}</td><td class="desc">Row number (1, 2, 3…)</td></tr>
+                    <tr><td>{{ item.id }}</td><td class="desc">Azure DevOps work item ID</td></tr>
+                    <tr><td>{{ item.export_title }}</td><td class="desc">The title to print — your custom override if you set one, otherwise the raw ADO title</td></tr>
+                    <tr><td>{{ item.percent }}</td><td class="desc">Percent complete, set manually with the +/- stepper</td></tr>
+                    <tr><td>{{ item.status }}</td><td class="desc">Status tag, e.g. 已簽入 / 已擱置 — blank if not set</td></tr>
+                    <tr><td>{{ item.hours }}</td><td class="desc">Cumulative completed hours (all-time)</td></tr>
+                    <tr><td>{{ item.hours_today }}</td><td class="desc">Hours logged specifically on this report's date</td></tr>
+                    <tr><td>{{ item.parent_id }} / {{ item.parent_title }}</td><td class="desc">The parent ticket's ID/title — only set when the parent isn't already its own row in the list</td></tr>
+                </tbody>
+            </table>
+
+            <MudText Typo="Typo.subtitle2" Class="mb-1">Inside {{ for item in assigned_items }} — 交辦事項</MudText>
+            <table class="tmpl-ref-table mono">
+                <tbody>
+                    <tr><td>{{ item.index }}</td><td class="desc">Row number (1, 2, 3…)</td></tr>
+                    <tr><td>{{ item.id }}</td><td class="desc">Linked work item ID — blank for ad-hoc items with no ticket</td></tr>
+                    <tr><td>{{ item.ticket_ref }}</td><td class="desc">Ticket reference text, e.g. T31227 — blank if not set</td></tr>
+                    <tr><td>{{ item.site }}</td><td class="desc">Site, e.g. 山3站</td></tr>
+                    <tr><td>{{ item.title }}</td><td class="desc">Description you typed when adding it</td></tr>
+                    <tr><td>{{ item.checkin_date }}</td><td class="desc">Date checked in (MM/dd) — blank if not yet checked in</td></tr>
+                    <tr><td>{{ item.created_date }}</td><td class="desc">Date the item was created (MM/dd)</td></tr>
+                </tbody>
+            </table>
+        </MudExpansionPanel>
+    </MudExpansionPanels>
+}
+
+@code {
+    private static readonly string[] PlaceholderTemplates =
+        ["Sprint Status", "Weekly Time Summary", "Stakeholder Digest", "Raw Export"];
+
+    private bool _loading = true;
+    private bool _saving;
+    private string _source = "";
+    private string _previewText = "";
+    private string? _previewError;
+    private string _previewDate = "";
+    private DailyReportModel? _previewModel;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var saved = await TemplateRepository.GetAsync(DefaultReportTemplates.DailyReportKey);
+        _source = saved?.Source ?? DefaultReportTemplates.DailyReport;
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        _previewDate = today.ToString("MM/dd");
+        _previewModel = BuildSamplePreviewModel(today);
+
+        RefreshPreview();
+        _loading = false;
+    }
+
+    // Fixed sample data, not the user's real today/assigned items — the
+    // template editor is for shaping report layout, and showing whatever
+    // happens to be in the live database (including test rows left over
+    // from other testing) was confusing as an example to design against.
+    private static DailyReportModel BuildSamplePreviewModel(DateOnly today)
+    {
+        var todayItems = new List<TodayItemModel>
+        {
+            new(Index: 1, Id: 123456, Title: "Fix inventory sync race condition",
+                ExportTitle: "Fix inventory sync race condition", Percent: 80, Status: "已簽入",
+                Hours: 6.5, HoursToday: 2.0, ParentId: 123400, ParentTitle: "Inventory Module Revamp"),
+            new(Index: 2, Id: 123789, Title: "Update shipping label template",
+                ExportTitle: "Update shipping label template (v2)", Percent: 100, Status: "已完成",
+                Hours: 3.0, HoursToday: 1.5, ParentId: null, ParentTitle: null),
+        };
+
+        var assignedItems = new List<AssignedItemModel>
+        {
+            new(Index: 1, LocalId: 1, Id: 130001, TicketRef: "T31227", Site: "山3站",
+                Title: "確認出貨單格式", CheckinDate: "12/05", CreatedDate: "12/01"),
+            new(Index: 2, LocalId: 2, Id: null, TicketRef: null, Site: "總部",
+                Title: "協助客服查詢訂單異常", CheckinDate: null, CreatedDate: "12/06"),
+            new(Index: 3, LocalId: 3, Id: 130045, TicketRef: "T31300", Site: "山5站",
+                Title: "調整庫存警示門檻", CheckinDate: "12/07", CreatedDate: "12/03"),
+        };
+
+        return new DailyReportModel(today.ToString("MM/dd"), todayItems, assignedItems);
+    }
+
+    private void OnSourceChanged(ChangeEventArgs e)
+    {
+        _source = e.Value?.ToString() ?? "";
+        RefreshPreview();
+    }
+
+    private void RefreshPreview()
+    {
+        if (_previewModel is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _previewText = Renderer.Render(_source, _previewModel).TrimEnd('\r', '\n');
+            _previewError = null;
+        }
+        catch (Exception ex)
+        {
+            _previewError = $"Couldn't render preview: {ex.Message}";
+        }
+    }
+
+    private void ResetToDefault()
+    {
+        _source = DefaultReportTemplates.DailyReport;
+        RefreshPreview();
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        await TemplateRepository.UpsertAsync(new ReportTemplate
+        {
+            Key = DefaultReportTemplates.DailyReportKey,
+            Source = _source,
+            UpdatedAtUtc = DateTimeOffset.UtcNow,
+        });
+        _saving = false;
+        Snackbar.Add("Template saved", Severity.Success);
+    }
+}

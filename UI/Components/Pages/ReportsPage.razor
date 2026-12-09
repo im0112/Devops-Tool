@@ -1,0 +1,81 @@
+@using WorkReportTool.Domain.Abstractions
+@inject IGeneratedReportRepository GeneratedReportRepository
+@inject ReportGenerationNotifier Notifier
+@implements IDisposable
+
+<div class="page-header">
+    <MudIcon Icon="@Icons.Material.Filled.Description" />
+    <div>
+        <MudText Typo="Typo.h1" Class="mb-1">Reports</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            Generate a report from the current board data, export it as Markdown
+        </MudText>
+    </div>
+</div>
+
+<div class="page-tabs">
+    @foreach (var tab in Tabs)
+    {
+        <button type="button" class="page-tab @(_activeTab == tab.Key ? "active" : "")" @onclick="() => _activeTab = tab.Key">
+            @tab.Label
+            @if (tab.Key == ReportTab.Daily && !_dailyReportGeneratedToday)
+            {
+                <span class="page-tab-dot"></span>
+            }
+        </button>
+    }
+</div>
+
+<div class="page-tab-content">
+    @switch (_activeTab)
+    {
+        case ReportTab.Daily:
+            <DailyReportPanel />
+            break;
+        default:
+            <MudPaper Class="pa-4" Elevation="3">
+                <MudText Color="Color.Secondary">Not wired up yet.</MudText>
+            </MudPaper>
+            break;
+    }
+</div>
+
+<RecentlyGeneratedPanel />
+
+@code {
+    private enum ReportTab { Daily, Sprint, Time, Export }
+
+    private static readonly (ReportTab Key, string Label)[] Tabs =
+    [
+        (ReportTab.Daily, "Daily report"),
+        (ReportTab.Sprint, "Sprint status report"),
+        (ReportTab.Time, "Time tracking summary"),
+        (ReportTab.Export, "Work item export"),
+    ];
+
+    private ReportTab _activeTab = ReportTab.Daily;
+    private bool _dailyReportGeneratedToday;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Notifier.ReportGenerated += OnReportGenerated;
+        await RefreshDailyReportStatusAsync();
+    }
+
+    private async Task RefreshDailyReportStatusAsync()
+    {
+        _dailyReportGeneratedToday = await GeneratedReportRepository.ExistsForDateAsync(
+            "Daily report", DateOnly.FromDateTime(DateTime.Today));
+    }
+
+    private void OnReportGenerated()
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await RefreshDailyReportStatusAsync();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Notifier.ReportGenerated -= OnReportGenerated;
+}

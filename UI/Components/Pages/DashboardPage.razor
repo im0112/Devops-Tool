@@ -1,0 +1,317 @@
+@using WorkReportTool.Domain.Abstractions
+@using WorkReportTool.Domain.Entities
+@implements IDisposable
+@inject AzureDevOpsSyncService SyncService
+@inject IAssignedItemRepository AssignedItemRepository
+@inject IGeneratedReportRepository GeneratedReportRepository
+@inject AppNavigationState NavigationState
+
+<div class="page-header">
+    <MudIcon Icon="@Icons.Material.Filled.Dashboard" />
+    <div>
+        <MudText Typo="Typo.h1" Class="mb-1">Dashboard</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary">
+            Your personal summary — team view is on the roadmap
+        </MudText>
+    </div>
+</div>
+
+<div class="page-tabs">
+    @foreach (var tab in Tabs)
+    {
+        <button type="button" class="page-tab @(_activeTab == tab.Key ? "active" : "")" @onclick="() => _activeTab = tab.Key">
+            @tab.Label
+        </button>
+    }
+</div>
+
+<div class="page-tab-content">
+    @switch (_activeTab)
+    {
+        case DashboardTab.Personal:
+            @if (_loading)
+            {
+                <MudProgressLinear Indeterminate="true" Class="my-4" />
+            }
+            else
+            {
+                <div class="stat-strip">
+                    <div class="stat">
+                        <span class="label">Today's work items</span>
+                        <span class="value">@_todayItemCount</span>
+                        <span class="delta flat">@FormatDelta(_todayItemCount - _yesterdayItemCount) vs yesterday</span>
+                    </div>
+                    <div class="stat">
+                        <span class="label">Hours logged today</span>
+                        <span class="value">@_hoursToday.ToString("0.#")</span>
+                        <span class="delta flat">@FormatDelta(_hoursToday - _hoursYesterday, "0.#") vs yesterday</span>
+                    </div>
+                    <div class="stat">
+                        <span class="label">Pending 交辦事項</span>
+                        <span class="value">@_pendingAssignedCount</span>
+                        <span class="delta flat">awaiting check-in</span>
+                    </div>
+                    <div class="stat">
+                        <span class="label">Reports generated</span>
+                        <span class="value">@_reportsThisWeek</span>
+                        <span class="delta flat">last 7 days</span>
+                    </div>
+                </div>
+
+                <div class="grid-split">
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h2>Pending 交辦事項 by site</h2>
+                                <div class="sub">@_pendingAssignedCount total</div>
+                            </div>
+                        </div>
+                        <div class="panel-body">
+                            @if (_donutSlices.Count == 0)
+                            {
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">Nothing pending.</MudText>
+                            }
+                            else
+                            {
+                                <div class="donut-wrap">
+                                    <svg viewBox="0 0 160 160" class="donut-chart">
+                                        <g transform="rotate(-90 80 80)">
+                                            @foreach (var slice in _donutSlices)
+                                            {
+                                                <circle cx="80" cy="80" r="@DonutRadius" fill="none" stroke="@slice.Color"
+                                                        stroke-width="18"
+                                                        stroke-dasharray="@($"{slice.DashLength.ToString("0.##")} {DonutCircumference.ToString("0.##")}")"
+                                                        stroke-dashoffset="@((-slice.CumulativeOffset).ToString("0.##"))" />
+                                            }
+                                        </g>
+                                        <text x="80" y="76" text-anchor="middle" class="donut-total">@_pendingAssignedCount</text>
+                                        <text x="80" y="94" text-anchor="middle" class="donut-caption">pending</text>
+                                    </svg>
+                                    <div class="chart-legend">
+                                        @foreach (var slice in _donutSlices)
+                                        {
+                                            <span class="sw" style="--chip-color:@slice.Color">@slice.Label (@slice.Count)</span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-head">
+                            <div>
+                                <h2>Pending 交辦事項</h2>
+                                <div class="sub">Not yet checked in</div>
+                            </div>
+                        </div>
+                        <div class="panel-body pending-list-body">
+                            @if (_pendingPreview.Count == 0)
+                            {
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">Nothing pending.</MudText>
+                            }
+                            else
+                            {
+                                @foreach (var item in _pendingPreview)
+                                {
+                                    <div style="font-size:12.5px;">
+                                        <span style="color:var(--ink-faint)">@item.Site</span> — @item.Description
+                                    </div>
+                                }
+                                @if (_pendingAssignedCount > _pendingPreview.Count)
+                                {
+                                    <button type="button" class="link-button" @onclick="@(() => NavigationState.RequestNavigate(AppPage.Reports))">
+                                        … and @(_pendingAssignedCount - _pendingPreview.Count) more
+                                    </button>
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <h2>Recent activity</h2>
+                            <div class="sub">Work items you changed, last 7 days</div>
+                        </div>
+                    </div>
+                    @if (_activityGroups.Count == 0)
+                    {
+                        <div class="panel-body">
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">No activity in the last 7 days.</MudText>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="panel-body">
+                            @foreach (var group in _activityGroups)
+                            {
+                                <div class="activity-day-header">@group.Label</div>
+                                <div class="log-list">
+                                    @foreach (var evt in group.Events)
+                                    {
+                                        <div class="log-row">
+                                            <span class="body">
+                                                <span class="mono" style="color:var(--ink-faint)">#@evt.WorkItemId</span>
+                                                @evt.WorkItemTitle — @evt.Description
+                                            </span>
+                                            <span class="mono" style="color:var(--ink-faint); flex:none;">@evt.Timestamp.ToLocalTime().ToString("h:mm tt")</span>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            @if (_recentActivityTruncated)
+                            {
+                                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">
+                                    Showing the most recent @_recentActivity.Count entries.
+                                </MudText>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            break;
+        default:
+            <MudPaper Class="pa-4" Elevation="3">
+                <MudText Color="Color.Secondary">Not wired up yet.</MudText>
+            </MudPaper>
+            break;
+    }
+</div>
+
+@code {
+    private enum DashboardTab { Personal, Team }
+
+    private static readonly (DashboardTab Key, string Label)[] Tabs =
+    [
+        (DashboardTab.Personal, "Personal"),
+        (DashboardTab.Team, "Team"),
+    ];
+
+    private const double DonutRadius = 60;
+    private static readonly double DonutCircumference = 2 * Math.PI * DonutRadius;
+    private static readonly string[] DonutColors =
+        ["var(--accent)", "var(--stamp)", "var(--mud-palette-success)", "var(--mud-palette-warning)", "var(--mud-palette-error)"];
+
+    private sealed record DonutSlice(string Label, int Count, string Color, double DashLength, double CumulativeOffset);
+    private sealed record ActivityDayGroup(string Label, List<WorkItemActivity> Events);
+
+    private const int PendingPreviewLimit = 7;
+    private const int RecentActivityLimit = 20;
+
+    private DashboardTab _activeTab = DashboardTab.Personal;
+    private bool _loading = true;
+    private int _todayItemCount;
+    private int _yesterdayItemCount;
+    private double _hoursToday;
+    private double _hoursYesterday;
+    private int _pendingAssignedCount;
+    private int _reportsThisWeek;
+
+    private List<DonutSlice> _donutSlices = [];
+    private List<Domain.Entities.AssignedItem> _pendingPreview = [];
+    private List<WorkItemActivity> _recentActivity = [];
+    private List<ActivityDayGroup> _activityGroups = [];
+    private bool _recentActivityTruncated;
+
+    protected override async Task OnInitializedAsync()
+    {
+        SyncService.Synced += OnSynced;
+        await SyncService.EnsureSyncedAsync();
+
+        var pending = await AssignedItemRepository.GetPendingAsync();
+        _pendingAssignedCount = pending.Count;
+        _pendingPreview = pending.Take(PendingPreviewLimit).ToList();
+
+        // The chart and the list below it are deliberately the same data
+        // (pending 交辦事項 grouped by site vs. listed individually), not two
+        // unrelated metrics — so the numbers always visibly tally.
+        var siteBreakdown = pending
+            .GroupBy(p => string.IsNullOrWhiteSpace(p.Site) ? "(no site)" : p.Site)
+            .Select(g => (Label: g.Key, Count: g.Count()))
+            .OrderByDescending(g => g.Count)
+            .ToList();
+        _donutSlices = BuildDonutSlices(siteBreakdown);
+
+        var recentReports = await GeneratedReportRepository.GetRecentAsync(50);
+        var weekAgo = DateTimeOffset.UtcNow.AddDays(-7);
+        _reportsThisWeek = recentReports.Count(r => r.GeneratedAtUtc >= weekAgo);
+
+        LoadFromSyncCache();
+        _loading = false;
+    }
+
+    private void LoadFromSyncCache()
+    {
+        var todayReport = SyncService.TodayReport;
+        var yesterdayReport = SyncService.YesterdayReport;
+        if (todayReport is null || yesterdayReport is null)
+        {
+            return;
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+
+        _todayItemCount = todayReport.TodayItems.Count;
+        _yesterdayItemCount = yesterdayReport.TodayItems.Count;
+        _hoursToday = todayReport.TodayItems.Sum(i => i.HoursToday);
+        _hoursYesterday = yesterdayReport.TodayItems.Sum(i => i.HoursToday);
+
+        var allActivity = SyncService.RecentActivity.OrderByDescending(a => a.Timestamp).ToList();
+        _recentActivityTruncated = allActivity.Count > RecentActivityLimit;
+        _recentActivity = allActivity.Take(RecentActivityLimit).ToList();
+        _activityGroups = _recentActivity
+            .GroupBy(e => DateOnly.FromDateTime(e.Timestamp.ToLocalTime().DateTime))
+            .OrderByDescending(g => g.Key)
+            .Select(g => new ActivityDayGroup(FormatDayLabel(g.Key, today), g.ToList()))
+            .ToList();
+    }
+
+    private void OnSynced()
+    {
+        LoadFromSyncCache();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => SyncService.Synced -= OnSynced;
+
+    private static List<DonutSlice> BuildDonutSlices(List<(string Label, int Count)> breakdown)
+    {
+        var total = breakdown.Sum(s => s.Count);
+        if (total == 0)
+        {
+            return [];
+        }
+
+        var slices = new List<DonutSlice>();
+        double cumulative = 0;
+        for (var i = 0; i < breakdown.Count; i++)
+        {
+            var (label, count) = breakdown[i];
+            var dashLength = (double)count / total * DonutCircumference;
+            slices.Add(new DonutSlice(label, count, DonutColors[i % DonutColors.Length], dashLength, cumulative));
+            cumulative += dashLength;
+        }
+
+        return slices;
+    }
+
+    private static string FormatDayLabel(DateOnly date, DateOnly today) => date switch
+    {
+        _ when date == today => "Today",
+        _ when date == today.AddDays(-1) => "Yesterday",
+        _ => date.ToString("MM/dd"),
+    };
+
+    private static string FormatDelta(double delta, string format = "0")
+    {
+        if (delta == 0)
+        {
+            return "same as";
+        }
+
+        var sign = delta > 0 ? "+" : "";
+        return $"{sign}{delta.ToString(format)}";
+    }
+}

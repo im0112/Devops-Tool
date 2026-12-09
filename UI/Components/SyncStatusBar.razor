@@ -1,0 +1,114 @@
+@using WorkReportTool.Domain.Abstractions
+@implements IDisposable
+@inject AzureDevOpsSyncService SyncService
+@inject IAppConfigProvider ConfigProvider
+
+<div class="sync-status">
+    @if (SyncService.IsSyncing)
+    {
+        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="sync-spinner" />
+        <strong>Syncing…</strong>
+    }
+    else
+    {
+        <span class="dot-live"></span>
+        <strong>@SyncStatusText</strong>
+        <span>· @NextSyncText</span>
+    }
+    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Sync"
+               OnClick="OnSyncButtonClicked" Disabled="SyncService.IsSyncing">
+        @(SyncService.IsSyncing ? "Syncing…" : "Sync now")
+    </MudButton>
+</div>
+
+@code {
+    // 1s so "next sync in mm:ss" actually counts down smoothly, and the
+    // "just now" -> "1 min ago" transition lands within a second of the
+    // real boundary. The configured interval only needs re-reading every
+    // few ticks, not every single one — it's a local file read and only
+    // changes when the user edits Settings, not every second.
+    private static readonly TimeSpan DisplayRefreshInterval = TimeSpan.FromSeconds(1);
+    private const int IntervalReloadEveryNTicks = 5;
+
+    private int _intervalMinutes = 15;
+    private int _ticksSinceIntervalReload;
+    private Timer? _displayRefreshTimer;
+
+    private string SyncStatusText => SyncService.LastSyncedAtUtc is not { } lastSynced
+        ? "Not synced yet"
+        : FormatSyncedAgo(DateTimeOffset.UtcNow - lastSynced);
+
+    private string NextSyncText
+    {
+        get
+        {
+            if (_intervalMinutes <= 0)
+            {
+                return "manual sync only";
+            }
+
+            if (SyncService.LastSyncedAtUtc is not { } lastSynced)
+            {
+                return "next sync pending first sync";
+            }
+
+            var nextSyncAtUtc = lastSynced.AddMinutes(_intervalMinutes);
+            var remaining = nextSyncAtUtc - DateTimeOffset.UtcNow;
+            return remaining <= TimeSpan.Zero
+                ? "next sync due now"
+                : $"next sync in {FormatCountdown(remaining)} ({nextSyncAtUtc.ToLocalTime():h:mm tt})";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        SyncService.Synced += OnSynced;
+        SyncService.SyncStateChanged += OnSyncStateChanged;
+        _displayRefreshTimer = new Timer(async _ => await OnDisplayRefreshTickAsync(), null, DisplayRefreshInterval, DisplayRefreshInterval);
+        await RefreshIntervalAsync();
+    }
+
+    private async Task OnDisplayRefreshTickAsync()
+    {
+        if (++_ticksSinceIntervalReload >= IntervalReloadEveryNTicks)
+        {
+            _ticksSinceIntervalReload = 0;
+            await RefreshIntervalAsync();
+        }
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RefreshIntervalAsync()
+    {
+        _intervalMinutes = (await ConfigProvider.LoadAsync()).Sync.IntervalMinutes;
+    }
+
+    private async Task OnSyncButtonClicked() => await SyncService.SyncNowAsync();
+
+    private void OnSynced() => InvokeAsync(StateHasChanged);
+
+    private void OnSyncStateChanged() => InvokeAsync(StateHasChanged);
+
+    private static string FormatSyncedAgo(TimeSpan elapsed) => elapsed.TotalMinutes switch
+    {
+        < 1 => "Synced just now",
+        < 60 => $"Synced {(int)elapsed.TotalMinutes} min ago",
+        _ => $"Synced {(int)elapsed.TotalHours} hr ago",
+    };
+
+    private static string FormatCountdown(TimeSpan remaining)
+    {
+        var totalSeconds = (int)Math.Ceiling(remaining.TotalSeconds);
+        var minutes = totalSeconds / 60;
+        var seconds = totalSeconds % 60;
+        return $"{minutes}:{seconds:00}";
+    }
+
+    public void Dispose()
+    {
+        SyncService.Synced -= OnSynced;
+        SyncService.SyncStateChanged -= OnSyncStateChanged;
+        _displayRefreshTimer?.Dispose();
+    }
+}

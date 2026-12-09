@@ -1,0 +1,112 @@
+@using WorkReportTool.UI
+@using WorkReportTool.UI.Components.Pages
+@using WorkReportTool.Services
+@using MudBlazor.Services
+@implements IBrowserViewportObserver
+@implements IAsyncDisposable
+@inject IBrowserViewportService BrowserViewportService
+@inject AppNavigationState NavigationState
+
+<MudThemeProvider Theme="AppMudTheme.Instance" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudDrawer @bind-Open="_drawerOpen" Elevation="0" Variant="DrawerVariant.Mini" Width="240px" MiniWidth="72px">
+        <MudNavMenu Class="app-nav-menu">
+            <div class="nav-item drawer-toggle-item">
+                <MudIconButton Icon="@Icons.Material.Filled.Menu" Ripple="false" OnClick="@(() => _drawerOpen = !_drawerOpen)" />
+            </div>
+            <div class="@NavItemClass(AppPage.Dashboard)"><MudNavLink Icon="@Icons.Material.Filled.Dashboard" OnClick="@(() => _activePage = AppPage.Dashboard)">@(_drawerOpen ? "Dashboard" : "")</MudNavLink></div>
+            <div class="@NavItemClass(AppPage.Reports)"><MudNavLink Icon="@Icons.Material.Filled.Description" OnClick="@(() => _activePage = AppPage.Reports)">@(_drawerOpen ? "Reports" : "")</MudNavLink></div>
+            <div class="@NavItemClass(AppPage.Templates)"><MudNavLink Icon="@Icons.Material.Filled.Code" OnClick="@(() => _activePage = AppPage.Templates)">@(_drawerOpen ? "Templates" : "")</MudNavLink></div>
+            <div class="@NavItemClass(AppPage.Settings)"><MudNavLink Icon="@Icons.Material.Filled.Settings" OnClick="@(() => _activePage = AppPage.Settings)">@(_drawerOpen ? "Settings" : "")</MudNavLink></div>
+        </MudNavMenu>
+    </MudDrawer>
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.ExtraExtraLarge" Class="pa-6">
+            <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
+                <SyncStatusBar />
+            </div>
+            <ErrorBoundary>
+                <ChildContent>
+                    @switch (_activePage)
+                    {
+                        case AppPage.Dashboard:
+                            <DashboardPage />
+                            break;
+                        case AppPage.Reports:
+                            <ReportsPage />
+                            break;
+                        case AppPage.Templates:
+                            <TemplatesPage />
+                            break;
+                        case AppPage.Settings:
+                            <SettingsPage />
+                            break;
+                        default:
+                            <MudText Typo="Typo.h1">Coming soon</MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">
+                                This screen hasn't been wired up yet — Daily Report is the first fully functional feature.
+                            </MudText>
+                            break;
+                    }
+                </ChildContent>
+                <ErrorContent Context="ex">
+                    <MudAlert Severity="Severity.Error">@ex.ToString()</MudAlert>
+                </ErrorContent>
+            </ErrorBoundary>
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private AppPage _activePage = AppPage.Dashboard;
+    private bool _drawerOpen = true;
+
+    private string NavItemClass(AppPage page) => page == _activePage ? "nav-item nav-item-active" : "nav-item";
+
+    protected override void OnInitialized()
+    {
+        NavigationState.NavigateRequested += OnNavigateRequested;
+    }
+
+    private void OnNavigateRequested(AppPage page)
+    {
+        _activePage = page;
+        InvokeAsync(StateHasChanged);
+    }
+
+    // Auto-collapses the drawer to its mini rail when the window is resized
+    // narrower than Lg (below the Lg breakpoint), and re-expands it above
+    // that width, mirroring how DrawerVariant.Responsive used to behave
+    // before we switched to Mini for the icon-only collapsed rail.
+    Guid IBrowserViewportObserver.Id { get; } = Guid.NewGuid();
+
+    ResizeOptions IBrowserViewportObserver.ResizeOptions { get; } = new()
+    {
+        ReportRate = 250,
+        NotifyOnBreakpointOnly = true,
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await BrowserViewportService.SubscribeAsync(this, fireImmediately: true);
+        }
+    }
+
+    Task IBrowserViewportObserver.NotifyBrowserViewportChangeAsync(BrowserViewportEventArgs browserViewportEventArgs)
+    {
+        _drawerOpen = browserViewportEventArgs.Breakpoint >= Breakpoint.Lg;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        NavigationState.NavigateRequested -= OnNavigateRequested;
+        await BrowserViewportService.UnsubscribeAsync(this);
+    }
+}

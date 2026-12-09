@@ -1,0 +1,126 @@
+@* A minimal calendar popover with an explicit 7-column grid, replacing
+   MudDatePicker after its calendar grid rendered only 4 of 7 weekday
+   columns under this app's setup and couldn't be diagnosed further
+   (DevTools access was blocked). Full control beats fighting a black box. *@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="date-picker-root">
+    <div class="date-field" @ref="_fieldRef" @onclick="Toggle">
+        <MudIcon Icon="@Icons.Material.Filled.CalendarMonth" Size="Size.Small" Class="date-field-icon" />
+        <span class="mono">@Value.ToString("yyyy/MM/dd")</span>
+    </div>
+
+    @if (_isOpen)
+    {
+        <div class="date-popup-overlay" @onclick="Close"></div>
+        <div class="date-popup" @ref="_popupRef" @onclick:stopPropagation="true">
+            <div class="date-popup-header">
+                <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Size="Size.Small" OnClick="@(() => ChangeMonth(-1))" />
+                <span>@_viewMonth.ToString("yyyy MMM")</span>
+                <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" OnClick="@(() => ChangeMonth(1))" />
+            </div>
+            <div class="date-popup-weekdays">
+                @foreach (var label in WeekdayLabels)
+                {
+                    <span>@label</span>
+                }
+            </div>
+            <div class="date-popup-days">
+                @foreach (var cell in BuildDayCells())
+                {
+                    @if (cell is null)
+                    {
+                        <span></span>
+                    }
+                    else
+                    {
+                        <button type="button" class="@(cell == Value ? "selected" : "") @(IsDisabledDate(cell.Value) ? "disabled" : "")"
+                                disabled="@IsDisabledDate(cell.Value)" @onclick="() => SelectDate(cell.Value)">
+                            @cell.Value.Day
+                        </button>
+                    }
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly string[] WeekdayLabels = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+    [Parameter] public DateOnly Value { get; set; }
+    [Parameter] public EventCallback<DateOnly> ValueChanged { get; set; }
+    [Parameter] public DateOnly? MinDate { get; set; }
+
+    private bool _isOpen;
+    private DateOnly _viewMonth;
+    private ElementReference _fieldRef;
+    private ElementReference _popupRef;
+    private string? _attachId;
+
+    private void Toggle()
+    {
+        _isOpen = !_isOpen;
+        if (_isOpen)
+        {
+            _viewMonth = new DateOnly(Value.Year, Value.Month, 1);
+        }
+    }
+
+    private async Task Close()
+    {
+        _isOpen = false;
+        await DetachAsync();
+    }
+
+    private void ChangeMonth(int delta) => _viewMonth = _viewMonth.AddMonths(delta);
+
+    private bool IsDisabledDate(DateOnly date) => MinDate is { } min && date < min;
+
+    private async Task SelectDate(DateOnly date)
+    {
+        Value = date;
+        await Close();
+        await ValueChanged.InvokeAsync(date);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_isOpen)
+        {
+            return;
+        }
+
+        if (_attachId is null)
+        {
+            _attachId = await JS.InvokeAsync<string>("workReportToolDatePicker.attach", _fieldRef, _popupRef);
+        }
+        else
+        {
+            await JS.InvokeVoidAsync("workReportToolDatePicker.reposition", _attachId);
+        }
+    }
+
+    private async Task DetachAsync()
+    {
+        if (_attachId is not null)
+        {
+            await JS.InvokeVoidAsync("workReportToolDatePicker.detach", _attachId);
+            _attachId = null;
+        }
+    }
+
+    public async ValueTask DisposeAsync() => await DetachAsync();
+
+    private List<DateOnly?> BuildDayCells()
+    {
+        var daysInMonth = DateTime.DaysInMonth(_viewMonth.Year, _viewMonth.Month);
+        var leadingBlanks = (int)_viewMonth.DayOfWeek; // Sunday = 0
+
+        var cells = new List<DateOnly?>(leadingBlanks + daysInMonth);
+        cells.AddRange(Enumerable.Repeat((DateOnly?)null, leadingBlanks));
+        cells.AddRange(Enumerable.Range(1, daysInMonth).Select(day => (DateOnly?)new DateOnly(_viewMonth.Year, _viewMonth.Month, day)));
+        return cells;
+    }
+}
