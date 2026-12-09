@@ -91,17 +91,34 @@ public sealed class AppUpdateService(HttpClient httpClient)
     /// this process exits, then shuts the app down. Does not return under
     /// normal operation — the app closes itself as the last step.
     /// </summary>
-    public async Task DownloadAndApplyUpdateAsync(AppUpdateInfo info, CancellationToken cancellationToken = default)
+    /// <param name="progress">Reports download progress as a 0-100 percentage, based on the response's Content-Length.</param>
+    public async Task DownloadAndApplyUpdateAsync(AppUpdateInfo info, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
         var tempRoot = Path.Combine(Path.GetTempPath(), "WorkReportTool-Update-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempRoot);
         var zipPath = Path.Combine(tempRoot, "update.zip");
         var extractPath = Path.Combine(tempRoot, "extracted");
 
-        await using (var sourceStream = await httpClient.GetStreamAsync(info.DownloadUrl, cancellationToken))
-        await using (var fileStream = File.Create(zipPath))
+        using (var response = await httpClient.GetAsync(info.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
         {
-            await sourceStream.CopyToAsync(fileStream, cancellationToken);
+            response.EnsureSuccessStatusCode();
+            var totalBytes = response.Content.Headers.ContentLength;
+
+            await using var sourceStream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            await using var fileStream = File.Create(zipPath);
+
+            var buffer = new byte[81920];
+            long totalRead = 0;
+            int bytesRead;
+            while ((bytesRead = await sourceStream.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+                totalRead += bytesRead;
+                if (totalBytes is > 0)
+                {
+                    progress?.Report(totalRead * 100.0 / totalBytes.Value);
+                }
+            }
         }
 
         ZipFile.ExtractToDirectory(zipPath, extractPath);

@@ -5,6 +5,13 @@
     <TitleContent>Update available: @UpdateInfo.Version</TitleContent>
     <DialogContent>
         <pre class="release-notes-text">@UpdateInfo.ReleaseNotes</pre>
+        @if (_updating)
+        {
+            <MudProgressLinear Color="Color.Primary" Value="_progressPercent" Class="mt-3" />
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
+                Downloading… @_progressPercent.ToString("0")%
+            </MudText>
+        }
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="@(() => MudDialog.Close())" Disabled="_updating">Not now</MudButton>
@@ -19,17 +26,25 @@
     [Parameter] public AppUpdateInfo UpdateInfo { get; set; } = null!;
 
     private bool _updating;
+    private double _progressPercent;
 
     private async Task UpdateAsync()
     {
         _updating = true;
+        _progressPercent = 0;
         StateHasChanged();
         try
         {
+            var progress = new Progress<double>(percent =>
+            {
+                _progressPercent = percent;
+                InvokeAsync(StateHasChanged);
+            });
+
             // Normally doesn't return — downloads the update then shuts the
             // app down as its last step (a helper script relaunches it once
             // the new files are in place).
-            await UpdateService.DownloadAndApplyUpdateAsync(UpdateInfo);
+            await UpdateService.DownloadAndApplyUpdateAsync(UpdateInfo, progress);
         }
         catch (Exception ex)
         {

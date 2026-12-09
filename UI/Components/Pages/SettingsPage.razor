@@ -115,6 +115,13 @@ else
             <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="ApplyUpdateAsync" Disabled="_applyingUpdate">
                 @(_applyingUpdate ? "Updating…" : $"Update to {update.Version} & restart")
             </MudButton>
+            @if (_applyingUpdate)
+            {
+                <MudProgressLinear Color="Color.Primary" Value="_updateProgressPercent" Class="mt-2" Style="max-width:320px" />
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
+                    Downloading… @_updateProgressPercent.ToString("0")%
+                </MudText>
+            }
         }
         else
         {
@@ -146,6 +153,7 @@ else
     private bool _checkingUpdate;
     private bool _checkedOnce;
     private bool _applyingUpdate;
+    private double _updateProgressPercent;
 
     private static readonly (int Minutes, string Label)[] SyncIntervalOptions =
     [
@@ -208,13 +216,20 @@ else
         }
 
         _applyingUpdate = true;
+        _updateProgressPercent = 0;
         StateHasChanged();
         try
         {
+            var progress = new Progress<double>(percent =>
+            {
+                _updateProgressPercent = percent;
+                InvokeAsync(StateHasChanged);
+            });
+
             // Downloads the update and shuts the app down as its last step
             // (a helper script relaunches it once the new files are in
             // place) — this normally doesn't return.
-            await UpdateService.DownloadAndApplyUpdateAsync(_updateInfo);
+            await UpdateService.DownloadAndApplyUpdateAsync(_updateInfo, progress);
         }
         catch (Exception ex)
         {

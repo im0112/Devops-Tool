@@ -3,8 +3,9 @@ bin/
 obj/
 publish-output/
 *.zip
-# Local test-extraction folders under scripts/ (e.g. scripts/WorkReportTool/)
-scripts/WorkReportTool/
+# Local test-extraction folders under scripts/ (e.g. scripts/WorkReportTool/,
+# scripts/WorkReportTool 1.0.6/)
+scripts/WorkReportTool*/
 
 # Visual Studio
 .vs/
