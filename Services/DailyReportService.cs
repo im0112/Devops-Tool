@@ -22,7 +22,6 @@ public sealed class DailyReportService(
     public async Task<DailyReportModel> BuildTodayReportAsync(DateOnly date, CancellationToken cancellationToken = default)
     {
         var workItems = await azureDevOpsClient.GetTodayWorkItemsAsync(date, cancellationToken);
-        var defaultParentTitleStrategy = (await configProvider.LoadAsync(cancellationToken)).Reports.DefaultParentTitleStrategy;
 
         var idsInList = workItems.Select(w => w.Id).ToHashSet();
 
@@ -35,15 +34,12 @@ public sealed class DailyReportService(
             // today's list — showing it both ways is redundant, not extra info.
             var showParent = workItem.ParentId.HasValue && !idsInList.Contains(workItem.ParentId.Value);
 
-            // CustomTitle (a manual override, edited inline in the UI)
-            // always wins once set. Until then, items with a parent get a
-            // composed starting title per the configured default strategy
-            // (Settings > Reports) instead of just the raw ADO title — the
-            // user can still override any individual item's title by hand
-            // regardless of what this default produced.
+            // CustomTitle (a manual override, edited inline in the UI, or
+            // picked from the per-item "Suggest a title" options) always
+            // wins once set — otherwise just the item's own raw ADO title.
             var exportTitle = !string.IsNullOrWhiteSpace(titleAnnotation?.CustomTitle)
                 ? titleAnnotation.CustomTitle
-                : ParentTitleComposer.Compose(defaultParentTitleStrategy, workItem.ParentTitle, workItem.Title) ?? workItem.Title;
+                : workItem.Title;
 
             todayItems.Add(new TodayItemModel(
                 Index: todayItems.Count + 1,

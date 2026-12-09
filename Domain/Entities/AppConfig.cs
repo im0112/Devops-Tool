@@ -41,17 +41,14 @@ public sealed class ReportsConfig
     /// hardcoded naming so existing setups keep producing the same files.
     /// </summary>
     public string FileNameTemplate { get; init; } = "daily-report-{date}";
-
-    /// <summary>
-    /// Default export title for a 今日工作事項 item that has a parent and
-    /// no manually-set CustomTitle yet — only a starting point, never
-    /// overrides a title the user already edited by hand (see
-    /// <see cref="WorkReportTool.Services.ParentTitleComposer"/>).
-    /// </summary>
-    public ParentTitleStrategy DefaultParentTitleStrategy { get; init; } = ParentTitleStrategy.ParentPrefixPlusChildTitle;
 }
 
-/// <summary>How a child item's export title is composed from its parent's title when it has no manual override yet.</summary>
+/// <summary>
+/// One way to compose a child item's export title from its parent's title —
+/// offered as manual per-item suggestions in the Daily Report (see
+/// <see cref="WorkReportTool.Services.ParentTitleComposer"/>), not applied
+/// automatically; an item's title otherwise just stays its own raw ADO title.
+/// </summary>
 public enum ParentTitleStrategy
 {
     /// <summary>Keep the item's own raw ADO title untouched.</summary>

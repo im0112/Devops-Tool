@@ -76,15 +76,6 @@ else
                               Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Description"
                               HelperText="{date} is replaced with the report's date, e.g. daily-report-2026-11-03.md" />
             </MudItem>
-            <MudItem xs="12">
-                <MudSelect T="ParentTitleStrategy" @bind-Value="_defaultParentTitleStrategy" Label="Default title for 今日工作事項 items with a parent"
-                           HelperText="Only a starting point — any item's title edited by hand always keeps that instead">
-                    <MudSelectItem Value="ParentTitleStrategy.ParentTitle">Parent title</MudSelectItem>
-                    <MudSelectItem Value="ParentTitleStrategy.ParentTitlePlusChildTitle">Parent title + this title</MudSelectItem>
-                    <MudSelectItem Value="ParentTitleStrategy.ParentPrefixPlusChildTitle">Parent prefix + this title</MudSelectItem>
-                    <MudSelectItem Value="ParentTitleStrategy.RawTitle">This title only</MudSelectItem>
-                </MudSelect>
-            </MudItem>
         </MudGrid>
     </MudPaper>
 
@@ -139,7 +130,6 @@ else
     private string _personalAccessToken = "";
     private string _outputFolder = "";
     private string _fileNameTemplate = "";
-    private ParentTitleStrategy _defaultParentTitleStrategy = ParentTitleStrategy.ParentPrefixPlusChildTitle;
     private int _syncIntervalMinutes = 15;
     private AppUpdateInfo? _updateInfo;
     private bool _checkingUpdate;
@@ -169,7 +159,6 @@ else
         _personalAccessToken = config.AzureDevOps.PersonalAccessToken;
         _outputFolder = config.Reports.OutputFolder;
         _fileNameTemplate = config.Reports.FileNameTemplate;
-        _defaultParentTitleStrategy = config.Reports.DefaultParentTitleStrategy;
         _syncIntervalMinutes = config.Sync.IntervalMinutes;
         _loading = false;
 
@@ -288,7 +277,6 @@ else
                 DefaultTemplate = config.Reports.DefaultTemplate,
                 OutputFolder = _outputFolder.Trim(),
                 FileNameTemplate = string.IsNullOrWhiteSpace(_fileNameTemplate) ? "daily-report-{date}" : _fileNameTemplate.Trim(),
-                DefaultParentTitleStrategy = _defaultParentTitleStrategy,
             },
         });
 

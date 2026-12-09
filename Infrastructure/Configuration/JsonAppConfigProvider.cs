@@ -16,8 +16,8 @@ public sealed class JsonAppConfigProvider : IAppConfigProvider
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        // Enum values (e.g. ParentTitleStrategy) serialize as their name,
-        // not a raw number — config.json is meant to be easy to hand-edit.
+        // Any enum config value serializes as its name, not a raw number —
+        // config.json is meant to be easy to hand-edit.
         Converters = { new JsonStringEnumConverter() },
     };
 
