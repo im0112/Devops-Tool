@@ -13,25 +13,45 @@
 
     The release body becomes this version's "What's new" text in the app
     (AppUpdateService aggregates every skipped version's body together) —
-    pass -Notes with an actual changelog instead of leaving it generic.
+    pass -Notes (or -NotesFile) with an actual changelog instead of leaving
+    it generic.
+
+    Prefer -NotesFile for any notes containing a literal `"` or multiple
+    lines/bullets: passing such a string via -Notes on the command line
+    means PowerShell has to re-quote it to hand off to this script's own
+    process, and an embedded `"` can break that quoting and silently
+    truncate everything after it (hit this for real once — the notes got
+    cut off mid-sentence right before a quoted phrase, with no error).
+    -NotesFile reads the text directly off disk instead, sidestepping
+    command-line quoting entirely.
 
     Requires: the `dotnet` SDK, and a GitHub credential already available to
     `git credential fill` for github.com (the same one `git push` already
     uses) — no token needs to be passed in by hand.
 
 .EXAMPLE
+    .\scripts\release.ps1 -NotesFile ".\release-notes.txt"
+
+.EXAMPLE
     .\scripts\release.ps1 -Notes "Fixed the update-crash bug, added a download progress bar"
+    # Fine for a single short line with no embedded quotes. Use -NotesFile
+    # for anything longer or with quoted phrases.
 
 .EXAMPLE
     .\scripts\release.ps1
-    # Falls back to generic "Release vX.Y.Z" text if -Notes is omitted.
+    # Falls back to generic "Release vX.Y.Z" text if neither is given.
 #>
 
 param(
-    [string]$Notes
+    [string]$Notes,
+    [string]$NotesFile
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($NotesFile) {
+    $Notes = [System.IO.File]::ReadAllText((Resolve-Path $NotesFile))
+}
 
 $RepoOwner = 'im0112'
 $RepoName = 'Devops-Tool'

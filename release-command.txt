@@ -2,7 +2,11 @@ Run this from the project root (D:\Personal Document\Projects\WorkReportTool):
 
 powershell -ExecutionPolicy Bypass -File ".\scripts\release.ps1"
 
-With real release notes (shown in the app's "What's new" dialog) instead of the generic placeholder:
+With real release notes (shown in the app's "What's new" dialog) instead of the generic placeholder — write the notes to a .txt file first and pass it with -NotesFile (safer than -Notes for anything multi-line or containing quotes, e.g. "DevOps Daily" — a literal quote inside a -Notes command-line string can get silently truncated):
+
+powershell -ExecutionPolicy Bypass -File ".\scripts\release.ps1" -NotesFile ".\release-notes.txt"
+
+Only use -Notes directly for a short single line with no quote marks:
 
 powershell -ExecutionPolicy Bypass -File ".\scripts\release.ps1" -Notes "Fixed the update-crash bug, added a download progress bar"
 
