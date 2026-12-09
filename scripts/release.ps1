@@ -1,0 +1,118 @@
+<#
+.SYNOPSIS
+    Publishes a self-contained Release build, zips it as WorkReportTool.zip,
+    and creates a matching GitHub Release (tagged vX.Y.Z) with that zip
+    uploaded as the release asset.
+
+.DESCRIPTION
+    Reads <Version> from WorkReportTool.csproj as the single source of truth
+    for the version being released — bump it there before running this.
+    AppUpdateService (in the app) expects exactly this convention: a tag
+    named "v<Version>" and exactly one asset named "WorkReportTool.zip"
+    containing the publish output at the zip's root (not the repo source).
+
+    Requires: the `dotnet` SDK, and a GitHub credential already available to
+    `git credential fill` for github.com (the same one `git push` already
+    uses) — no token needs to be passed in by hand.
+
+.EXAMPLE
+    .\scripts\release.ps1
+#>
+
+$ErrorActionPreference = 'Stop'
+
+$RepoOwner = 'im0112'
+$RepoName = 'Devops-Tool'
+$AssetName = 'WorkReportTool.zip'
+
+$RepoRoot = Resolve-Path (Join-Path $PSScriptRoot '..')
+$CsprojPath = Join-Path $RepoRoot 'WorkReportTool.csproj'
+$PublishDir = Join-Path $RepoRoot 'publish-output'
+$ZipPath = Join-Path $RepoRoot $AssetName
+
+# --- 1. Read the version to release from the csproj ---
+$csprojContent = Get-Content $CsprojPath -Raw
+if ($csprojContent -notmatch '<Version>([\d\.]+)</Version>') {
+    throw "Couldn't find <Version>...</Version> in $CsprojPath"
+}
+$version = $Matches[1]
+$tag = "v$version"
+Write-Host "Releasing $tag ..." -ForegroundColor Cyan
+
+# --- 2. Refuse to re-release a tag that already exists on GitHub ---
+try {
+    Invoke-RestMethod -Uri "https://api.github.com/repos/$RepoOwner/$RepoName/releases/tags/$tag" -Method Get | Out-Null
+    throw "Release $tag already exists on GitHub. Bump <Version> in WorkReportTool.csproj first."
+} catch {
+    if ($_.Exception.Response -and $_.Exception.Response.StatusCode.value__ -eq 404) {
+        Write-Host "$tag not yet released — proceeding." -ForegroundColor Cyan
+    } else {
+        throw
+    }
+}
+
+# --- 3. Publish a self-contained Release build ---
+if (Test-Path $PublishDir) {
+    Remove-Item $PublishDir -Recurse -Force
+}
+Write-Host "Publishing (self-contained, win-x64, Release)..." -ForegroundColor Cyan
+dotnet publish $CsprojPath -c Release -r win-x64 --self-contained true -o $PublishDir
+if ($LASTEXITCODE -ne 0) {
+    throw "dotnet publish failed with exit code $LASTEXITCODE"
+}
+
+# --- 4. Zip the publish output (contents at the zip root) ---
+if (Test-Path $ZipPath) {
+    Remove-Item $ZipPath -Force
+}
+Write-Host "Zipping to $AssetName ..." -ForegroundColor Cyan
+Compress-Archive -Path (Join-Path $PublishDir '*') -DestinationPath $ZipPath -CompressionLevel Optimal
+
+# --- 5. Get a GitHub token the same way `git push` already does ---
+Push-Location $RepoRoot
+try {
+    $credInput = "protocol=https`nhost=github.com`n`n"
+    $credOutput = $credInput | git credential fill
+    $tokenLine = $credOutput | Where-Object { $_ -match '^password=(.*)$' }
+    if (-not $tokenLine) {
+        throw "Couldn't get a GitHub credential from 'git credential fill' — make sure 'git push' already works in this repo."
+    }
+    $token = $Matches[1]
+} finally {
+    Pop-Location
+}
+
+$headers = @{
+    Authorization = "token $token"
+    Accept        = 'application/vnd.github+json'
+}
+
+# --- 6. Create the release ---
+Write-Host "Creating GitHub release $tag ..." -ForegroundColor Cyan
+$releaseBody = @{
+    tag_name   = $tag
+    name       = $tag
+    body       = "Release $tag"
+    draft      = $false
+    prerelease = $false
+} | ConvertTo-Json
+
+$release = Invoke-RestMethod -Uri "https://api.github.com/repos/$RepoOwner/$RepoName/releases" `
+    -Method Post -Headers $headers -Body $releaseBody -ContentType 'application/json'
+
+# --- 7. Upload the zip as the release's one asset ---
+Write-Host "Uploading $AssetName ($([math]::Round((Get-Item $ZipPath).Length / 1MB, 1)) MB)..." -ForegroundColor Cyan
+$uploadHeaders = @{
+    Authorization = "token $token"
+    'Content-Type' = 'application/zip'
+}
+$uploadUrl = "https://uploads.github.com/repos/$RepoOwner/$RepoName/releases/$($release.id)/assets?name=$AssetName"
+$asset = Invoke-RestMethod -Uri $uploadUrl -Method Post -Headers $uploadHeaders -InFile $ZipPath
+
+$token = $null
+
+# --- 8. Clean up local artifacts ---
+Remove-Item $PublishDir -Recurse -Force
+Remove-Item $ZipPath -Force
+
+Write-Host "Done: $($asset.browser_download_url)" -ForegroundColor Green
