@@ -16,6 +16,16 @@ window.workReportToolDragReorder = (function () {
     const SETTLE_MS = 160;
 
     function attach(listEl, dotNetRef) {
+        // Can land here with an ElementReference that hasn't resolved to a
+        // real node yet — e.g. right after a reorder bumps the list's @key,
+        // forcing Blazor to discard and recreate the <div>, if this runs
+        // before that new element is fully wired up. Returning null (instead
+        // of throwing) leaves the caller's handle unset, so it naturally
+        // retries attach on the next render instead of crashing.
+        if (!listEl || typeof listEl.addEventListener !== 'function') {
+            return null;
+        }
+
         let draggingRow = null;
         let grabOffsetY = 0;
         let draggingTranslateY = 0;

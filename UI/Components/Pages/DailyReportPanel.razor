@@ -521,7 +521,7 @@
         if (_dragReorderHandle is null && _model is not null)
         {
             _dragReorderDotNetRef ??= DotNetObjectReference.Create(this);
-            _dragReorderHandle = await JS.InvokeAsync<string>(
+            _dragReorderHandle = await JS.InvokeAsync<string?>(
                 "workReportToolDragReorder.attach", _assignedListElement, _dragReorderDotNetRef);
         }
     }
