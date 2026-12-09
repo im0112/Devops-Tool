@@ -125,13 +125,15 @@ else
         }
         else
         {
-            <MudButton Variant="Variant.Outlined" OnClick="CheckForUpdateAsync" Disabled="_checkingUpdate">
-                @(_checkingUpdate ? "Checking…" : "Check for updates")
-            </MudButton>
-            @if (_checkedOnce)
-            {
-                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">You're up to date.</MudText>
-            }
+            <div style="display:flex; align-items:center; gap:12px;">
+                <MudButton Variant="Variant.Outlined" OnClick="CheckForUpdateAsync" Disabled="_checkingUpdate">
+                    @(_checkingUpdate ? "Checking…" : "Check for updates")
+                </MudButton>
+                @if (_checkedOnce)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">You're up to date.</MudText>
+                }
+            </div>
         }
     </MudPaper>
 }
