@@ -163,10 +163,6 @@
                                 }
                                 @(BuildTicketAndSiteSuffix(item))
                             </span>
-                            @if (!string.IsNullOrEmpty(item.Status))
-                            {
-                                <span class="tag-readonly" title="Current status of the linked Azure DevOps ticket">@item.Status</span>
-                            }
                             — @(item.Title)，
                             <label class="checkin-row-toggle">
                                 <input type="checkbox" checked="@(item.CheckinDate is not null)"
@@ -181,6 +177,10 @@
                                 }
                             </label>
                             （@(item.CreatedDate)）
+                            @if (!string.IsNullOrEmpty(item.Status))
+                            {
+                                <span class="tag-readonly" title="Current status of the linked Azure DevOps ticket">@item.Status</span>
+                            }
                         </div>
                         <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAssignedItemAsync(item.LocalId))" />
                         <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => DeleteAssignedItemAsync(item.LocalId))" />

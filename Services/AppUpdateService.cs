@@ -129,15 +129,18 @@ public sealed class AppUpdateService(HttpClient httpClient)
         var scriptPath = Path.Combine(tempRoot, "apply-update.ps1");
 
         // Waits for this process to exit (file locks on the running exe/dll
-        // prevent overwriting them beforehand), copies the extracted build
+        // prevent overwriting them beforehand), mirrors the extracted build
         // over the install folder, relaunches, then cleans up after itself.
+        // robocopy /MIR (not Copy-Item) so a file removed or renamed in the
+        // new version (e.g. a wwwroot asset) actually disappears from the
+        // install folder instead of lingering as an orphan forever.
         var script = $$"""
             $ErrorActionPreference = 'SilentlyContinue'
             while (Get-Process -Id {{currentPid}} -ErrorAction SilentlyContinue) {
                 Start-Sleep -Milliseconds 300
             }
             Start-Sleep -Milliseconds 500
-            Copy-Item -Path '{{extractPath}}\*' -Destination '{{installDir}}' -Recurse -Force
+            robocopy '{{extractPath}}' '{{installDir}}' /MIR /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
             Start-Process -FilePath '{{exePath}}'
             Remove-Item -Path '{{tempRoot}}' -Recurse -Force -ErrorAction SilentlyContinue
             """;
