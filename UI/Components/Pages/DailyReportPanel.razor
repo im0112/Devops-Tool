@@ -183,9 +183,9 @@
                                 <span class="tag-readonly" title="@Loc.T("dailyreport.adostatus.tooltip")">@Loc.TranslateAdoStatus(item.Status)</span>
                             }
                         </div>
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAssignedItemAsync(item.LocalId))" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" OnClick="@(() => DeleteAssignedItemAsync(item.LocalId))" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" OnClick="@(() => MarkDeployedAsync(item.LocalId))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" Color="Color.Primary" OnClick="@(() => EditAssignedItemAsync(item.LocalId))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAssignedItemAsync(item.LocalId))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Check" Size="Size.Small" Color="Color.Success" OnClick="@(() => MarkDeployedAsync(item.LocalId))" />
                     </div>
                     @if (_editingLocalId == item.LocalId)
                     {
