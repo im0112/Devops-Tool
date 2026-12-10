@@ -3,15 +3,42 @@
 <MudDialog>
     <TitleContent>@Loc.T("pathelp.title")</TitleContent>
     <DialogContent>
-        <ol class="pat-help-steps">
-            <li>@Loc.T("pathelp.step1")</li>
-            <li>@Loc.T("pathelp.step2")</li>
-            <li>@Loc.T("pathelp.step3")</li>
-            <li>@Loc.T("pathelp.step4")</li>
-            <li>@Loc.T("pathelp.step5")</li>
-            <li>@Loc.T("pathelp.step6")</li>
-            <li>@Loc.T("pathelp.step7")</li>
-        </ol>
+        <div class="pat-help-steps">
+            <div class="pat-help-step">
+                <div class="pat-help-badge"><MudIcon Icon="@Icons.Material.Filled.Public" Size="Size.Small" /></div>
+                <div class="pat-help-text">@Loc.T("pathelp.step1")</div>
+            </div>
+            <div class="pat-help-step">
+                <div class="pat-help-badge"><MudIcon Icon="@Icons.Material.Filled.AccountCircle" Size="Size.Small" /></div>
+                <div class="pat-help-text">@Loc.T("pathelp.step2")</div>
+            </div>
+            <div class="pat-help-step">
+                <div class="pat-help-badge"><MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" /></div>
+                <div class="pat-help-text">@Loc.T("pathelp.step3")</div>
+            </div>
+            <div class="pat-help-step">
+                <div class="pat-help-badge"><MudIcon Icon="@Icons.Material.Filled.Badge" Size="Size.Small" /></div>
+                <div class="pat-help-text">@Loc.T("pathelp.step4")</div>
+            </div>
+            <div class="pat-help-step">
+                <div class="pat-help-badge"><MudIcon Icon="@Icons.Material.Filled.Checklist" Size="Size.Small" /></div>
+                <div class="pat-help-text">
+                    @Loc.T("pathelp.step5")
+                    <div class="pat-help-chip-row">
+                        <span class="pat-help-chip">Work Items</span>
+                        <span class="pat-help-chip pat-help-chip-on"><MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />Read</span>
+                    </div>
+                </div>
+            </div>
+            <div class="pat-help-step">
+                <div class="pat-help-badge pat-help-badge-accent"><MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" /></div>
+                <div class="pat-help-text">@Loc.T("pathelp.step6")</div>
+            </div>
+            <div class="pat-help-step">
+                <div class="pat-help-badge pat-help-badge-warn"><MudIcon Icon="@Icons.Material.Filled.VpnKey" Size="Size.Small" /></div>
+                <div class="pat-help-text">@Loc.T("pathelp.step7")</div>
+            </div>
+        </div>
     </DialogContent>
     <DialogActions>
         <MudButton Color="Color.Primary" OnClick="@(() => MudDialog.Close())">@Loc.T("pathelp.close")</MudButton>
