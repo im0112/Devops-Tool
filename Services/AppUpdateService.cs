@@ -123,18 +123,8 @@ public sealed class AppUpdateService(HttpClient httpClient)
 
         ZipFile.ExtractToDirectory(zipPath, extractPath);
 
-        var currentBaseDir = AppContext.BaseDirectory.TrimEnd('\\', '/');
-        // release.ps1 nests the exe/DLLs under Binaries\ (see
-        // InstallShortcutHelper) — every release's zip has Binaries\ as its
-        // one top-level entry, so mirroring the whole extracted zip onto
-        // whatever's ONE LEVEL ABOVE Binaries\ keeps working whether this
-        // is a routine update (already running from .../Binaries) or the
-        // one-time migration off an older, flat-layout install (running
-        // directly from the install root, no Binaries\ yet).
-        var installRoot = Path.GetFileName(currentBaseDir).Equals("Binaries", StringComparison.OrdinalIgnoreCase)
-            ? Path.GetDirectoryName(currentBaseDir)!
-            : currentBaseDir;
-        var newExePath = Path.Combine(installRoot, "Binaries", "WorkReportTool.exe");
+        var installDir = AppContext.BaseDirectory.TrimEnd('\\', '/');
+        var exePath = Process.GetCurrentProcess().MainModule!.FileName!;
         var currentPid = Environment.ProcessId;
         var scriptPath = Path.Combine(tempRoot, "apply-update.ps1");
 
@@ -150,8 +140,8 @@ public sealed class AppUpdateService(HttpClient httpClient)
                 Start-Sleep -Milliseconds 300
             }
             Start-Sleep -Milliseconds 500
-            robocopy '{{extractPath}}' '{{installRoot}}' /MIR /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
-            Start-Process -FilePath '{{newExePath}}'
+            robocopy '{{extractPath}}' '{{installDir}}' /MIR /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
+            Start-Process -FilePath '{{exePath}}'
             Remove-Item -Path '{{tempRoot}}' -Recurse -Force -ErrorAction SilentlyContinue
             """;
         await File.WriteAllTextAsync(scriptPath, script, cancellationToken);

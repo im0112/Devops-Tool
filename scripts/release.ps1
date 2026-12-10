@@ -103,17 +103,6 @@ Remove-Item (Join-Path $PublishDir 'WorkReportTool.pdb') -Force -ErrorAction Sil
 Remove-Item (Join-Path $PublishDir 'WorkReportTool.staticwebassets.endpoints.json') -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $PublishDir 'Microsoft.Web.WebView2.WinForms.dll') -Force -ErrorAction SilentlyContinue
 
-# --- 3c. Nest the exe/DLLs/wwwroot under Binaries\ so the install root
-# stays clean (just Binaries\ + a shortcut), like a typical game install —
-# the app itself (InstallShortcutHelper) creates/repairs a WorkReportTool.lnk
-# at the install root pointing into here on every startup, so there's
-# nothing else to wire up here at package time. ---
-$BinariesDir = Join-Path $PublishDir 'Binaries'
-New-Item -ItemType Directory -Path $BinariesDir -Force | Out-Null
-Get-ChildItem -Path $PublishDir -Force | Where-Object { $_.Name -ne 'Binaries' } | ForEach-Object {
-    Move-Item -Path $_.FullName -Destination $BinariesDir -Force
-}
-
 # --- 4. Zip the publish output (contents at the zip root) ---
 if (Test-Path $ZipPath) {
     Remove-Item $ZipPath -Force
