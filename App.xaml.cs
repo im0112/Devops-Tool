@@ -22,6 +22,8 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        InstallShortcutHelper.EnsureRootShortcut();
+
         _host = Host.CreateDefaultBuilder()
             .ConfigureServices(ConfigureServices)
             .Build();
