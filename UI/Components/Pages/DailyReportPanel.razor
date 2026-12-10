@@ -198,7 +198,7 @@
                                 <MudItem xs="4"><MudTextField T="string" @bind-Value="_newWorkItemId" Label="@Loc.T("dailyreport.workitemid")" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
                                 <MudItem xs="4"><MudTextField T="string" @bind-Value="_newTicketRef" Label="@Loc.T("dailyreport.ticketref")" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
                                 <MudItem xs="4">
-                                    <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_newSites" Label="@Loc.T("dailyreport.site")" Variant="Variant.Outlined" Margin="Margin.Dense">
+                                    <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_newSites" MultiSelectionTextFunc="@(selected => Loc.TranslateSite(CombineSites(selected)))" Label="@Loc.T("dailyreport.site")" Variant="Variant.Outlined" Margin="Margin.Dense">
                                         <MudSelectItem Value="@("山3")">@Loc.T("site.mountain3.label")</MudSelectItem>
                                         <MudSelectItem Value="@("山5")">@Loc.T("site.mountain5.label")</MudSelectItem>
                                         <MudSelectItem Value="@("海1")">@Loc.T("site.sea1.label")</MudSelectItem>
@@ -256,7 +256,7 @@
                     <MudItem xs="4"><MudTextField T="string" @bind-Value="_newWorkItemId" Label="@Loc.T("dailyreport.workitemid")" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
                     <MudItem xs="4"><MudTextField T="string" @bind-Value="_newTicketRef" Label="@Loc.T("dailyreport.ticketref")" Variant="Variant.Outlined" Margin="Margin.Dense" /></MudItem>
                     <MudItem xs="4">
-                        <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_newSites" Label="@Loc.T("dailyreport.site")" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_newSites" MultiSelectionTextFunc="@(selected => Loc.TranslateSite(CombineSites(selected)))" Label="@Loc.T("dailyreport.site")" Variant="Variant.Outlined" Margin="Margin.Dense">
                             <MudSelectItem Value="@("山3")">@Loc.T("site.mountain3.label")</MudSelectItem>
                             <MudSelectItem Value="@("山5")">@Loc.T("site.mountain5.label")</MudSelectItem>
                             <MudSelectItem Value="@("海1")">@Loc.T("site.sea1.label")</MudSelectItem>

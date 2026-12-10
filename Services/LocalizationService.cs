@@ -292,9 +292,9 @@ public sealed class LocalizationService(IAppConfigProvider configProvider)
         ["dailyreport.couldntloadtoday"] = ("無法載入今日項目", "Couldn't load today's items"),
 
         // --- Site dropdown labels (edit/add forms) ---
-        ["site.mountain3.label"] = ("山3（簡站）站", "Mountain 3 (Simple Station)"),
-        ["site.mountain5.label"] = ("山5（繁站）站", "Mountain 5 (Complex Station)"),
-        ["site.sea1.label"] = ("海1站", "Sea 1 Station"),
+        ["site.mountain3.label"] = ("山3", "Mountain 3"),
+        ["site.mountain5.label"] = ("山5", "Mountain 5"),
+        ["site.sea1.label"] = ("海1", "Sea 1"),
 
         // --- Sync status bar ---
         ["sync.syncing"] = ("同步中…", "Syncing…"),

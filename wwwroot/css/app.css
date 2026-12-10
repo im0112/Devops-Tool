@@ -519,6 +519,17 @@ body {
     font-size: 0.75rem;
 }
 
+/* MudBlazor's own translateY for the unshrunk (placeholder-position) label
+   in a dense Outlined field assumes its default (larger) label font-size;
+   shrinking that font-size above without a matching adjustment here left
+   the label sitting noticeably above center — measured via the rendered
+   box (36.4px tall) vs. the label (18.4px tall): 12px above it, 6px below,
+   instead of ~9px both sides. Doesn't touch the shrink-state transform
+   (the floated-to-the-border-notch position), which was unaffected. */
+.mud-input-label.mud-input-label-margin-dense:not(.mud-input-label-shrink) {
+    transform: translate(14px, 9px);
+}
+
 .ledger-section h3,
 .ledger-section .hint,
 .log-row .body,
