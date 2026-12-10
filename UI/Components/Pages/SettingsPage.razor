@@ -36,9 +36,9 @@ else
                 <MudButton Variant="Variant.Outlined" OnClick="TestConnectionAsync" Disabled="_testing">
                     @(_testing ? Loc.T("settings.testing") : Loc.T("settings.testconnection"))
                 </MudButton>
-                @if (_testResult is not null)
+                @if (TestResultText is not null)
                 {
-                    <MudText Typo="Typo.body2" Color="@(_testSuccess ? Color.Success : Color.Error)">@_testResult</MudText>
+                    <MudText Typo="Typo.body2" Color="@(_testSuccess ? Color.Success : Color.Error)">@TestResultText</MudText>
                 }
             </MudItem>
         </MudGrid>
@@ -144,7 +144,8 @@ else
     private bool _showToken;
     private bool _testing;
     private bool _testSuccess;
-    private string? _testResult;
+    private ConnectionTestReason? _testReason;
+    private string? _testDetail;
     private string _baseUrl = "";
     private string _personalAccessToken = "";
     private string _outputFolder = "";
@@ -323,15 +324,29 @@ else
     private async Task TestConnectionAsync()
     {
         _testing = true;
-        _testResult = null;
-        var (success, message) = await AzureDevOpsClient.TestConnectionAsync(_baseUrl.Trim(), _personalAccessToken);
-        _testSuccess = success;
-        _testResult = message;
+        _testReason = null;
+        var result = await AzureDevOpsClient.TestConnectionAsync(_baseUrl.Trim(), _personalAccessToken);
+        _testSuccess = result.Success;
+        _testReason = result.Reason;
+        _testDetail = result.Detail;
         _testing = false;
 
         var generation = ++_testResultGeneration;
         _ = ClearTestResultAfterDelayAsync(generation);
     }
+
+    // Built from Loc.T() at render time (not baked into a string when the
+    // test runs) so a language switch afterward re-translates it instead of
+    // leaving it stuck in whatever language was active at click time.
+    private string? TestResultText => _testReason switch
+    {
+        null => null,
+        ConnectionTestReason.NoUrl => Loc.T("settings.test.nourl"),
+        ConnectionTestReason.Success => Loc.T("settings.test.success"),
+        ConnectionTestReason.HttpError => $"{Loc.T("settings.test.httperror")} {_testDetail}.",
+        ConnectionTestReason.Exception => $"{Loc.T("settings.test.exception")}{_testDetail}",
+        _ => throw new ArgumentOutOfRangeException(),
+    };
 
     private async Task ClearTestResultAfterDelayAsync(int generation)
     {
@@ -343,7 +358,7 @@ else
             return;
         }
 
-        _testResult = null;
+        _testReason = null;
         try
         {
             await InvokeAsync(StateHasChanged);

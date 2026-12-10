@@ -29,7 +29,20 @@ public interface IAzureDevOpsClient
     /// <summary>
     /// Checks that the given (not-yet-saved) URL/token can actually reach
     /// and authenticate against the server — for the Settings page's "Test
-    /// connection" button, before the user commits unverified values.
+    /// connection" button, before the user commits unverified values. The
+    /// reason is returned separately from any raw technical detail so the
+    /// UI layer can localize the former while leaving the latter (HTTP
+    /// status text, exception messages) untranslated.
     /// </summary>
-    Task<(bool Success, string Message)> TestConnectionAsync(string baseUrl, string personalAccessToken, CancellationToken cancellationToken = default);
+    Task<ConnectionTestResult> TestConnectionAsync(string baseUrl, string personalAccessToken, CancellationToken cancellationToken = default);
 }
+
+public enum ConnectionTestReason
+{
+    NoUrl,
+    Success,
+    HttpError,
+    Exception,
+}
+
+public readonly record struct ConnectionTestResult(bool Success, ConnectionTestReason Reason, string? Detail);

@@ -382,11 +382,11 @@ public sealed class AzureDevOpsClient : IAzureDevOpsClient
         return result?.Value.ToDictionary(r => r.Id, r => GetString(r.Fields, "System.State") ?? "") ?? new Dictionary<int, string>();
     }
 
-    public async Task<(bool Success, string Message)> TestConnectionAsync(string baseUrl, string personalAccessToken, CancellationToken cancellationToken = default)
+    public async Task<ConnectionTestResult> TestConnectionAsync(string baseUrl, string personalAccessToken, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(baseUrl))
         {
-            return (false, "Enter an organization URL first.");
+            return new ConnectionTestResult(false, ConnectionTestReason.NoUrl, null);
         }
 
         // A standalone HttpClient, not the injected _httpClient: that one is
@@ -401,12 +401,12 @@ public sealed class AzureDevOpsClient : IAzureDevOpsClient
         {
             using var response = await client.GetAsync("_apis/wit/workitemtypes?api-version=6.0", cancellationToken);
             return response.IsSuccessStatusCode
-                ? (true, "Connected successfully.")
-                : (false, $"Server responded with {(int)response.StatusCode} {response.ReasonPhrase}.");
+                ? new ConnectionTestResult(true, ConnectionTestReason.Success, null)
+                : new ConnectionTestResult(false, ConnectionTestReason.HttpError, $"{(int)response.StatusCode} {response.ReasonPhrase}");
         }
         catch (Exception ex)
         {
-            return (false, $"Couldn't reach the server: {ex.Message}");
+            return new ConnectionTestResult(false, ConnectionTestReason.Exception, ex.Message);
         }
     }
 
