@@ -35,7 +35,7 @@
                         <td class="mono">@report.RangeLabel</td>
                         <td class="mono">@report.GeneratedAtUtc.ToLocalTime().ToString("MM/dd, h:mm tt")</td>
                         <td class="mono">@Path.GetFileName(report.FilePath)</td>
-                        <td class="mono" style="max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap" title="@Path.GetDirectoryName(report.FilePath)">
+                        <td class="mono" style="max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap" title="@Path.GetDirectoryName(report.FilePath)">
                             @Path.GetDirectoryName(report.FilePath)
                         </td>
                         <td style="text-align:right">
