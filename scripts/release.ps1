@@ -144,8 +144,15 @@ $releaseBody = @{
     prerelease = $false
 } | ConvertTo-Json
 
+# Windows PowerShell 5.1's Invoke-RestMethod encodes a plain string -Body
+# using the system's default (non-Unicode) codepage unless told otherwise,
+# which silently mangles any non-ASCII text (e.g. Chinese) into "?????" on
+# the wire — hit this for real once, a published release's notes came out
+# garbled even though the notes file itself was correct UTF-8. Converting
+# to raw UTF-8 bytes ourselves sidesteps that codepage guessing entirely.
+$releaseBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($releaseBody)
 $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$RepoOwner/$RepoName/releases" `
-    -Method Post -Headers $headers -Body $releaseBody -ContentType 'application/json'
+    -Method Post -Headers $headers -Body $releaseBodyBytes -ContentType 'application/json; charset=utf-8'
 
 # --- 7. Upload the zip as the release's one asset ---
 Write-Host "Uploading $AssetName ($([math]::Round((Get-Item $ZipPath).Length / 1MB, 1)) MB)..." -ForegroundColor Cyan
