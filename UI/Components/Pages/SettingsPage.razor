@@ -5,8 +5,10 @@
 @inject IFolderPickerService FolderPicker
 @inject AzureDevOpsSyncService SyncService
 @inject AppUpdateService UpdateService
+@inject LocalizationService Loc
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@implements IDisposable
 
 @if (_loading)
 {
@@ -15,24 +17,24 @@
 else
 {
     <MudPaper Class="pa-4 mb-4" Elevation="3">
-        <MudText Typo="Typo.h6" Class="mb-4">Azure DevOps connection</MudText>
+        <MudText Typo="Typo.h6" Class="mb-4">@Loc.T("settings.adoconnection")</MudText>
         <MudGrid>
             <MudItem xs="12">
-                <MudTextField T="string" @bind-Value="_baseUrl" Label="Organization URL"
+                <MudTextField T="string" @bind-Value="_baseUrl" Label="@Loc.T("settings.orgurl")"
                               Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Dns"
-                              HelperText="Includes the collection and project, e.g. https://host/Collection/Project" />
+                              HelperText="@Loc.T("settings.orgurl.hint")" />
             </MudItem>
             <MudItem xs="12">
-                <MudTextField T="string" @bind-Value="_personalAccessToken" Label="Personal access token"
+                <MudTextField T="string" @bind-Value="_personalAccessToken" Label="@Loc.T("settings.pat")"
                               InputType="@(_showToken ? InputType.Text : InputType.Password)"
                               Adornment="Adornment.End"
                               AdornmentIcon="@(_showToken ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
                               OnAdornmentClick="@(() => _showToken = !_showToken)"
-                              HelperText="Scope it to Work Items (Read) only — stored as plain text in config.json" />
+                              HelperText="@Loc.T("settings.pat.hint")" />
             </MudItem>
             <MudItem xs="12" Class="d-flex align-center gap-3">
                 <MudButton Variant="Variant.Outlined" OnClick="TestConnectionAsync" Disabled="_testing">
-                    @(_testing ? "Testing..." : "Test connection")
+                    @(_testing ? Loc.T("settings.testing") : Loc.T("settings.testconnection"))
                 </MudButton>
                 @if (_testResult is not null)
                 {
@@ -43,64 +45,81 @@ else
     </MudPaper>
 
     <MudPaper Class="pa-4 mb-4" Elevation="3">
-        <MudText Typo="Typo.h6" Class="mb-1">Sync</MudText>
+        <MudText Typo="Typo.h6" Class="mb-1">@Loc.T("settings.language")</MudText>
         <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-4" style="display:block">
-            How often Dashboard and Daily Report automatically refresh from Azure DevOps — "Manual" only refreshes when you click Sync now
+            @Loc.T("settings.language.hint")
+        </MudText>
+        <div class="pill-toggle">
+            <button type="button" class="@(_language == AppLanguage.TraditionalChinese ? "on" : "")"
+                    @onclick="@(() => SetLanguageAsync(AppLanguage.TraditionalChinese))">
+                繁體中文
+            </button>
+            <button type="button" class="@(_language == AppLanguage.English ? "on" : "")"
+                    @onclick="@(() => SetLanguageAsync(AppLanguage.English))">
+                English
+            </button>
+        </div>
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-4" Elevation="3">
+        <MudText Typo="Typo.h6" Class="mb-1">@Loc.T("settings.sync")</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-4" style="display:block">
+            @Loc.T("settings.sync.hint")
         </MudText>
         <div class="pill-toggle">
             @foreach (var option in SyncIntervalOptions)
             {
                 <button type="button" class="@(_syncIntervalMinutes == option.Minutes ? "on" : "")"
                         @onclick="() => _syncIntervalMinutes = option.Minutes">
-                    @option.Label
+                    @Loc.T(option.LabelKey)
                 </button>
             }
         </div>
     </MudPaper>
 
     <MudPaper Class="pa-4 mb-4" Elevation="3">
-        <MudText Typo="Typo.h6" Class="mb-4">Reports</MudText>
+        <MudText Typo="Typo.h6" Class="mb-4">@Loc.T("settings.reports")</MudText>
         <MudGrid>
             <MudItem xs="12">
                 <div style="display:flex; gap:8px; align-items:flex-start;">
                     <div style="flex:1 1 auto; min-width:0;">
-                        <MudTextField T="string" @bind-Value="_outputFolder" Label="Output folder"
+                        <MudTextField T="string" @bind-Value="_outputFolder" Label="@Loc.T("settings.outputfolder")"
                                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Folder"
-                                      HelperText="Leave blank to use the default Documents folder. Add {year}/{month} anywhere in the path to group reports by month, e.g. ...\WorkReportTool\{year}\{month}" />
+                                      HelperText="@Loc.T("settings.outputfolder.hint")" />
                     </div>
-                    <MudButton Variant="Variant.Outlined" OnClick="BrowseFolder" Class="mt-1">Browse…</MudButton>
+                    <MudButton Variant="Variant.Outlined" OnClick="BrowseFolder" Class="mt-1">@Loc.T("settings.browse")</MudButton>
                 </div>
             </MudItem>
             <MudItem xs="12">
-                <MudTextField T="string" @bind-Value="_fileNameTemplate" Label="File name"
+                <MudTextField T="string" @bind-Value="_fileNameTemplate" Label="@Loc.T("settings.filename")"
                               Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Description"
-                              HelperText="{date} is replaced with the report's date, e.g. daily-report-2026-11-03.md" />
+                              HelperText="@Loc.T("settings.filename.hint")" />
             </MudItem>
         </MudGrid>
     </MudPaper>
 
     <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving">
-        Save
+        @Loc.T("settings.save")
     </MudButton>
 
     <MudPaper Class="pa-4 mt-4" Elevation="3">
-        <MudText Typo="Typo.h6" Class="mb-4">About</MudText>
-        <MudText Typo="Typo.body2" Class="mb-3">Version @UpdateService.CurrentVersion</MudText>
+        <MudText Typo="Typo.h6" Class="mb-4">@Loc.T("settings.about")</MudText>
+        <MudText Typo="Typo.body2" Class="mb-3">@Loc.T("settings.version") @UpdateService.CurrentVersion</MudText>
 
         @if (_updateInfo is { } update)
         {
             <MudAlert Severity="Severity.Info" Class="mb-3">
-                Version @update.Version is available.
-                <MudButton Variant="Variant.Text" Size="Size.Small" Class="ml-1" OnClick="@(() => ShowReleaseNotesAsync(update))">What's new</MudButton>
+                @Loc.T("settings.version") @update.Version @Loc.T("settings.versionavailable")
+                <MudButton Variant="Variant.Text" Size="Size.Small" Class="ml-1" OnClick="@(() => ShowReleaseNotesAsync(update))">@Loc.T("settings.whatsnew")</MudButton>
             </MudAlert>
             <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="ApplyUpdateAsync" Disabled="_applyingUpdate">
-                @(_applyingUpdate ? "Updating…" : $"Update to {update.Version} & restart")
+                @(_applyingUpdate ? Loc.T("settings.updating") : $"{Loc.T("settings.updateto")} {update.Version} {Loc.T("settings.updateandrestart")}")
             </MudButton>
             @if (_applyingUpdate)
             {
                 <MudProgressLinear Color="Color.Primary" Value="_updateProgressPercent" Class="mt-2" Style="max-width:320px" />
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
-                    Downloading… @_updateProgressPercent.ToString("0")%
+                    @Loc.T("settings.downloading") @_updateProgressPercent.ToString("0")%
                 </MudText>
             }
         }
@@ -108,11 +127,11 @@ else
         {
             <div style="display:flex; align-items:center; gap:12px;">
                 <MudButton Variant="Variant.Outlined" OnClick="@(() => CheckForUpdateAsync(manual: true))" Disabled="_checkingUpdate">
-                    @(_checkingUpdate ? "Checking…" : "Check for updates")
+                    @(_checkingUpdate ? Loc.T("settings.checking") : Loc.T("settings.checkforupdates"))
                 </MudButton>
                 @if (_checkedOnce)
                 {
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">You're up to date.</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.T("settings.uptodate")</MudText>
                 }
             </div>
         }
@@ -131,6 +150,7 @@ else
     private string _outputFolder = "";
     private string _fileNameTemplate = "";
     private int _syncIntervalMinutes = 15;
+    private AppLanguage _language = AppLanguage.TraditionalChinese;
     private AppUpdateInfo? _updateInfo;
     private bool _checkingUpdate;
     private bool _checkedOnce;
@@ -144,12 +164,12 @@ else
     private int _testResultGeneration;
     private int _upToDateGeneration;
 
-    private static readonly (int Minutes, string Label)[] SyncIntervalOptions =
+    private static readonly (int Minutes, string LabelKey)[] SyncIntervalOptions =
     [
-        (5, "5 min"),
-        (15, "15 min"),
-        (60, "1 hr"),
-        (0, "Manual"),
+        (5, "settings.sync.5min"),
+        (15, "settings.sync.15min"),
+        (60, "settings.sync.1hr"),
+        (0, "settings.sync.manual"),
     ];
 
     protected override async Task OnInitializedAsync()
@@ -160,11 +180,19 @@ else
         _outputFolder = config.Reports.OutputFolder;
         _fileNameTemplate = config.Reports.FileNameTemplate;
         _syncIntervalMinutes = config.Sync.IntervalMinutes;
+        _language = config.Ui.Language;
         _loading = false;
+        Loc.Changed += OnLanguageChanged;
 
         // Best-effort, non-blocking — Settings shouldn't wait on a GitHub
         // call just to render the rest of the page.
         _ = CheckForUpdateAsync();
+    }
+
+    private async Task SetLanguageAsync(AppLanguage language)
+    {
+        _language = language;
+        await Loc.SetLanguageAsync(language);
     }
 
     private async Task ShowReleaseNotesAsync(AppUpdateInfo update)
@@ -191,7 +219,7 @@ else
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Couldn't check for updates: {ex.Message}", Severity.Warning);
+            Snackbar.Add($"{Loc.T("settings.couldntcheckupdates")}: {ex.Message}", Severity.Warning);
         }
         finally
         {
@@ -251,7 +279,7 @@ else
         catch (Exception ex)
         {
             _applyingUpdate = false;
-            Snackbar.Add($"Update failed: {ex.Message}", Severity.Error);
+            Snackbar.Add($"{Loc.T("settings.updatefailed")}: {ex.Message}", Severity.Error);
         }
     }
 
@@ -278,6 +306,10 @@ else
                 OutputFolder = _outputFolder.Trim(),
                 FileNameTemplate = string.IsNullOrWhiteSpace(_fileNameTemplate) ? "daily-report-{date}" : _fileNameTemplate.Trim(),
             },
+            // Language is applied+saved instantly via Loc.SetLanguageAsync
+            // (see the Language pill-toggle below) — preserve it here rather than
+            // resetting to default every time the rest of Settings is saved.
+            Ui = config.Ui,
         });
 
         // Otherwise a shortened interval wouldn't take effect until whenever
@@ -285,7 +317,7 @@ else
         await SyncService.RescheduleAutoSyncAsync();
 
         _saving = false;
-        Snackbar.Add("Settings saved", Severity.Success);
+        Snackbar.Add(Loc.T("settings.saved"), Severity.Success);
     }
 
     private async Task TestConnectionAsync()
@@ -321,4 +353,8 @@ else
             // Navigated away before the delay elapsed — nothing to update.
         }
     }
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Loc.Changed -= OnLanguageChanged;
 }

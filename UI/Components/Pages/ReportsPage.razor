@@ -1,6 +1,7 @@
 @using WorkReportTool.Domain.Abstractions
 @inject IGeneratedReportRepository GeneratedReportRepository
 @inject ReportGenerationNotifier Notifier
+@inject LocalizationService Loc
 @implements IDisposable
 
 <div class="page-tabs">
@@ -24,7 +25,7 @@
             break;
         default:
             <MudPaper Class="pa-4" Elevation="3">
-                <MudText Color="Color.Secondary">Not wired up yet.</MudText>
+                <MudText Color="Color.Secondary">@Loc.T("reports.notwiredup")</MudText>
             </MudPaper>
             break;
     }
@@ -35,12 +36,15 @@
 @code {
     private enum ReportTab { Daily, Sprint, Time, Export }
 
-    private static readonly (ReportTab Key, string Label)[] Tabs =
+    // "Daily report" here is just the tab's display label — kept as a
+    // separate literal from the "Daily report" DB lookup key/stored
+    // ReportType value below, which must never change with UI language.
+    private (ReportTab Key, string Label)[] Tabs =>
     [
-        (ReportTab.Daily, "Daily report"),
-        (ReportTab.Sprint, "Sprint status report"),
-        (ReportTab.Time, "Time tracking summary"),
-        (ReportTab.Export, "Work item export"),
+        (ReportTab.Daily, Loc.T("dailyreport.header")),
+        (ReportTab.Sprint, Loc.T("reports.tab.sprint")),
+        (ReportTab.Time, Loc.T("reports.tab.time")),
+        (ReportTab.Export, Loc.T("reports.tab.export")),
     ];
 
     private ReportTab _activeTab = ReportTab.Daily;
@@ -49,8 +53,11 @@
     protected override async Task OnInitializedAsync()
     {
         Notifier.ReportGenerated += OnReportGenerated;
+        Loc.Changed += OnLanguageChanged;
         await RefreshDailyReportStatusAsync();
     }
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
 
     private async Task RefreshDailyReportStatusAsync()
     {
@@ -67,5 +74,9 @@
         });
     }
 
-    public void Dispose() => Notifier.ReportGenerated -= OnReportGenerated;
+    public void Dispose()
+    {
+        Notifier.ReportGenerated -= OnReportGenerated;
+        Loc.Changed -= OnLanguageChanged;
+    }
 }

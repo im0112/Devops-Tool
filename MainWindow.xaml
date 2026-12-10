@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:blazor="clr-namespace:Microsoft.AspNetCore.Components.WebView.Wpf;assembly=Microsoft.AspNetCore.Components.WebView.Wpf"
         mc:Ignorable="d"
-        Title="DevOps Daily" Height="800" Width="1440" MinHeight="600" MinWidth="980"
+        Title="DevOps Tools" Height="800" Width="1440" MinHeight="600" MinWidth="980"
         Icon="Assets/app.ico"
         Background="White">
     <Grid Background="White">

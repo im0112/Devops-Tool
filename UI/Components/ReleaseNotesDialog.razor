@@ -1,22 +1,23 @@
 @inject AppUpdateService UpdateService
 @inject ISnackbar Snackbar
+@inject LocalizationService Loc
 
 <MudDialog>
-    <TitleContent>Update available: @UpdateInfo.Version</TitleContent>
+    <TitleContent>@Loc.T("update.available") @UpdateInfo.Version</TitleContent>
     <DialogContent>
         <pre class="release-notes-text">@UpdateInfo.ReleaseNotes</pre>
         @if (_updating)
         {
             <MudProgressLinear Color="Color.Primary" Value="_progressPercent" Class="mt-3" />
             <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
-                Downloading… @_progressPercent.ToString("0")%
+                @Loc.T("settings.downloading") @_progressPercent.ToString("0")%
             </MudText>
         }
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => MudDialog.Close())" Disabled="_updating">Not now</MudButton>
+        <MudButton OnClick="@(() => MudDialog.Close())" Disabled="_updating">@Loc.T("update.notnow")</MudButton>
         <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="UpdateAsync" Disabled="_updating">
-            @(_updating ? "Updating…" : $"Update to {UpdateInfo.Version}")
+            @(_updating ? Loc.T("update.updating") : $"{Loc.T("update.updateto")} {UpdateInfo.Version}")
         </MudButton>
     </DialogActions>
 </MudDialog>
@@ -49,7 +50,7 @@
         catch (Exception ex)
         {
             _updating = false;
-            Snackbar.Add($"Update failed: {ex.Message}", Severity.Error);
+            Snackbar.Add($"{Loc.T("update.failed")}: {ex.Message}", Severity.Error);
         }
     }
 }

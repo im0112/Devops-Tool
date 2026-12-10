@@ -8,6 +8,7 @@
 @inject AppNavigationState NavigationState
 @inject AppUpdateService UpdateService
 @inject IDialogService DialogService
+@inject LocalizationService Loc
 
 <MudThemeProvider Theme="AppMudTheme.Instance" />
 <MudPopoverProvider />
@@ -28,16 +29,16 @@
     <MudDrawer @bind-Open="_drawerOpen" Elevation="0" Variant="DrawerVariant.Mini" Width="240px" MiniWidth="72px">
         <div class="drawer-brand">
             <img src="assets/app-icon.png" alt="" class="drawer-brand-icon" />
-            <span class="drawer-brand-text">DevOps Daily</span>
+            <span class="drawer-brand-text">@Loc.T("app.brand")</span>
         </div>
         <MudNavMenu Class="app-nav-menu">
             <div class="nav-item drawer-toggle-item">
                 <MudIconButton Icon="@Icons.Material.Filled.Menu" Ripple="false" OnClick="@(() => _drawerOpen = !_drawerOpen)" />
             </div>
-            <div class="@NavItemClass(AppPage.Dashboard)"><MudNavLink Icon="@Icons.Material.Filled.Dashboard" OnClick="@(() => _activePage = AppPage.Dashboard)">@(_drawerOpen ? "Dashboard" : "")</MudNavLink></div>
-            <div class="@NavItemClass(AppPage.Reports)"><MudNavLink Icon="@Icons.Material.Filled.Description" OnClick="@(() => _activePage = AppPage.Reports)">@(_drawerOpen ? "Reports" : "")</MudNavLink></div>
-            <div class="@NavItemClass(AppPage.Templates)"><MudNavLink Icon="@Icons.Material.Filled.Code" OnClick="@(() => _activePage = AppPage.Templates)">@(_drawerOpen ? "Templates" : "")</MudNavLink></div>
-            <div class="@NavItemClass(AppPage.Settings)"><MudNavLink Icon="@Icons.Material.Filled.Settings" OnClick="@(() => _activePage = AppPage.Settings)">@(_drawerOpen ? "Settings" : "")</MudNavLink></div>
+            <div class="@NavItemClass(AppPage.Dashboard)"><MudNavLink Icon="@Icons.Material.Filled.Dashboard" OnClick="@(() => _activePage = AppPage.Dashboard)">@(_drawerOpen ? Loc.T("nav.dashboard") : "")</MudNavLink></div>
+            <div class="@NavItemClass(AppPage.Reports)"><MudNavLink Icon="@Icons.Material.Filled.Description" OnClick="@(() => _activePage = AppPage.Reports)">@(_drawerOpen ? Loc.T("nav.reports") : "")</MudNavLink></div>
+            <div class="@NavItemClass(AppPage.Templates)"><MudNavLink Icon="@Icons.Material.Filled.Code" OnClick="@(() => _activePage = AppPage.Templates)">@(_drawerOpen ? Loc.T("nav.templates") : "")</MudNavLink></div>
+            <div class="@NavItemClass(AppPage.Settings)"><MudNavLink Icon="@Icons.Material.Filled.Settings" OnClick="@(() => _activePage = AppPage.Settings)">@(_drawerOpen ? Loc.T("nav.settings") : "")</MudNavLink></div>
         </MudNavMenu>
     </MudDrawer>
     <MudMainContent>
@@ -92,26 +93,29 @@
 
     private string CurrentPageTitle => _activePage switch
     {
-        AppPage.Dashboard => "Dashboard",
-        AppPage.Reports => "Reports",
-        AppPage.Templates => "Report templates",
-        AppPage.Settings => "Settings",
+        AppPage.Dashboard => Loc.T("page.dashboard.title"),
+        AppPage.Reports => Loc.T("page.reports.title"),
+        AppPage.Templates => Loc.T("page.templates.title"),
+        AppPage.Settings => Loc.T("page.settings.title"),
         _ => "",
     };
 
     private string CurrentPageSubtitle => _activePage switch
     {
-        AppPage.Dashboard => "Your personal summary — team view is on the roadmap",
-        AppPage.Reports => "Generate a report from the current board data, export it as Markdown",
-        AppPage.Templates => "Customize what a generated report looks like, preview the Markdown output live",
-        AppPage.Settings => "Connection to Azure DevOps and report output location",
+        AppPage.Dashboard => Loc.T("page.dashboard.subtitle"),
+        AppPage.Reports => Loc.T("page.reports.subtitle"),
+        AppPage.Templates => Loc.T("page.templates.subtitle"),
+        AppPage.Settings => Loc.T("page.settings.subtitle"),
         _ => "",
     };
 
     protected override void OnInitialized()
     {
         NavigationState.NavigateRequested += OnNavigateRequested;
+        Loc.Changed += OnLanguageChanged;
     }
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
 
     private void OnNavigateRequested(AppPage page)
     {
@@ -177,6 +181,7 @@
     public async ValueTask DisposeAsync()
     {
         NavigationState.NavigateRequested -= OnNavigateRequested;
+        Loc.Changed -= OnLanguageChanged;
         await BrowserViewportService.UnsubscribeAsync(this);
     }
 }

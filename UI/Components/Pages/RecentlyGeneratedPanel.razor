@@ -5,24 +5,25 @@
 @inject IGeneratedReportRepository ReportHistoryRepository
 @inject ReportGenerationNotifier Notifier
 @inject ISnackbar Snackbar
+@inject LocalizationService Loc
 
 <MudPaper Class="pa-4 mt-4" Elevation="0" Outlined="true">
-    <MudText Typo="Typo.h6" Class="mb-2">Recently generated</MudText>
+    <MudText Typo="Typo.h6" Class="mb-2">@Loc.T("reports.recentlygenerated")</MudText>
 
     @if (_reports.Count == 0)
     {
-        <MudText Typo="Typo.caption" Color="Color.Secondary">Nothing generated yet.</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.T("reports.nothinggenerated")</MudText>
     }
     else
     {
         <MudSimpleTable Dense="true" Hover="true">
             <thead>
                 <tr>
-                    <th>Report</th>
-                    <th>Date</th>
-                    <th>Generated</th>
-                    <th>File name</th>
-                    <th>Location</th>
+                    <th>@Loc.T("reports.col.report")</th>
+                    <th>@Loc.T("reports.col.date")</th>
+                    <th>@Loc.T("reports.col.generated")</th>
+                    <th>@Loc.T("reports.col.filename")</th>
+                    <th>@Loc.T("reports.col.location")</th>
                     <th></th>
                 </tr>
             </thead>
@@ -39,7 +40,7 @@
                         </td>
                         <td style="text-align:right">
                             <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => OpenFile(report.FilePath))">
-                                Open
+                                @Loc.T("reports.open")
                             </MudButton>
                         </td>
                     </tr>
@@ -55,8 +56,11 @@
     protected override Task OnInitializedAsync()
     {
         Notifier.ReportGenerated += OnReportGenerated;
+        Loc.Changed += OnLanguageChanged;
         return LoadAsync();
     }
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
 
     private async Task LoadAsync() => _reports = await ReportHistoryRepository.GetRecentAsync();
 
@@ -77,9 +81,13 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Couldn't open file: {ex.Message}", Severity.Error);
+            Snackbar.Add($"{Loc.T("reports.couldntopenfile")}: {ex.Message}", Severity.Error);
         }
     }
 
-    public void Dispose() => Notifier.ReportGenerated -= OnReportGenerated;
+    public void Dispose()
+    {
+        Notifier.ReportGenerated -= OnReportGenerated;
+        Loc.Changed -= OnLanguageChanged;
+    }
 }

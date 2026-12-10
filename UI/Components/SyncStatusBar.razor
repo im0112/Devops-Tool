@@ -2,12 +2,13 @@
 @implements IDisposable
 @inject AzureDevOpsSyncService SyncService
 @inject IAppConfigProvider ConfigProvider
+@inject LocalizationService Loc
 
 <div class="sync-status">
     @if (SyncService.IsSyncing)
     {
         <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="sync-spinner" />
-        <strong>Syncing…</strong>
+        <strong>@Loc.T("sync.syncing")</strong>
     }
     else
     {
@@ -17,7 +18,7 @@
     }
     <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Sync"
                Class="sync-now-btn" OnClick="OnSyncButtonClicked" Disabled="SyncService.IsSyncing">
-        @(SyncService.IsSyncing ? "Syncing…" : "Sync now")
+        @(SyncService.IsSyncing ? Loc.T("sync.syncing") : Loc.T("sync.syncnow"))
     </MudButton>
 </div>
 
@@ -35,7 +36,7 @@
     private Timer? _displayRefreshTimer;
 
     private string SyncStatusText => SyncService.LastSyncedAtUtc is not { } lastSynced
-        ? "Not synced yet"
+        ? Loc.T("sync.notsyncedyet")
         : FormatSyncedAgo(DateTimeOffset.UtcNow - lastSynced);
 
     private string NextSyncText
@@ -44,19 +45,19 @@
         {
             if (_intervalMinutes <= 0)
             {
-                return "manual sync only";
+                return Loc.T("sync.manualonly");
             }
 
             if (SyncService.LastSyncedAtUtc is not { } lastSynced)
             {
-                return "next sync pending first sync";
+                return Loc.T("sync.pendingfirstsync");
             }
 
             var nextSyncAtUtc = lastSynced.AddMinutes(_intervalMinutes);
             var remaining = nextSyncAtUtc - DateTimeOffset.UtcNow;
             return remaining <= TimeSpan.Zero
-                ? "next sync due now"
-                : $"next sync in {FormatCountdown(remaining)} ({nextSyncAtUtc.ToLocalTime():h:mm tt})";
+                ? Loc.T("sync.duenow")
+                : $"{Loc.T("sync.nextsyncin")} {FormatCountdown(remaining)} ({nextSyncAtUtc.ToLocalTime():h:mm tt})";
         }
     }
 
@@ -64,6 +65,7 @@
     {
         SyncService.Synced += OnSynced;
         SyncService.SyncStateChanged += OnSyncStateChanged;
+        Loc.Changed += OnSynced;
         _displayRefreshTimer = new Timer(async _ => await OnDisplayRefreshTickAsync(), null, DisplayRefreshInterval, DisplayRefreshInterval);
         await RefreshIntervalAsync();
     }
@@ -90,12 +92,28 @@
 
     private void OnSyncStateChanged() => InvokeAsync(StateHasChanged);
 
-    private static string FormatSyncedAgo(TimeSpan elapsed) => elapsed.TotalMinutes switch
+    // Composed directly per-language (not via the key->(zh,en) dictionary)
+    // since "Synced {n} min ago" and "{n} 分鐘前已同步" put the number in a
+    // different position relative to the surrounding words — a simple
+    // prefix+number+suffix concatenation would read backwards in one of
+    // the two languages.
+    private string FormatSyncedAgo(TimeSpan elapsed)
     {
-        < 1 => "Synced just now",
-        < 60 => $"Synced {(int)elapsed.TotalMinutes} min ago",
-        _ => $"Synced {(int)elapsed.TotalHours} hr ago",
-    };
+        if (elapsed.TotalMinutes < 1)
+        {
+            return Loc.T("sync.syncedjustnow");
+        }
+
+        var isEnglish = Loc.Language == AppLanguage.English;
+        if (elapsed.TotalMinutes < 60)
+        {
+            var mins = (int)elapsed.TotalMinutes;
+            return isEnglish ? $"Synced {mins} min ago" : $"{mins} 分鐘前已同步";
+        }
+
+        var hrs = (int)elapsed.TotalHours;
+        return isEnglish ? $"Synced {hrs} hr ago" : $"{hrs} 小時前已同步";
+    }
 
     private static string FormatCountdown(TimeSpan remaining)
     {
@@ -109,6 +127,7 @@
     {
         SyncService.Synced -= OnSynced;
         SyncService.SyncStateChanged -= OnSyncStateChanged;
+        Loc.Changed -= OnSynced;
         _displayRefreshTimer?.Dispose();
     }
 }

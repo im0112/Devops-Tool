@@ -5,6 +5,7 @@
 @inject IAssignedItemRepository AssignedItemRepository
 @inject IGeneratedReportRepository GeneratedReportRepository
 @inject AppNavigationState NavigationState
+@inject LocalizationService Loc
 
 
 <div class="page-tabs">
@@ -28,24 +29,24 @@
             {
                 <div class="stat-strip">
                     <div class="stat">
-                        <span class="label">Today's work items</span>
+                        <span class="label">@Loc.T("dashboard.stat.todayitems")</span>
                         <span class="value">@_todayItemCount</span>
-                        <span class="delta flat">@FormatDelta(_todayItemCount - _yesterdayItemCount) vs yesterday</span>
+                        <span class="delta flat">@FormatDelta(_todayItemCount - _yesterdayItemCount)</span>
                     </div>
                     <div class="stat">
-                        <span class="label">Hours logged today</span>
+                        <span class="label">@Loc.T("dashboard.stat.hourstoday")</span>
                         <span class="value">@_hoursToday.ToString("0.#")</span>
-                        <span class="delta flat">@FormatDelta(_hoursToday - _hoursYesterday, "0.#") vs yesterday</span>
+                        <span class="delta flat">@FormatDelta(_hoursToday - _hoursYesterday, "0.#")</span>
                     </div>
                     <div class="stat">
-                        <span class="label">Pending 交辦事項</span>
+                        <span class="label">@Loc.T("dashboard.stat.pendingassigned")</span>
                         <span class="value">@_pendingAssignedCount</span>
-                        <span class="delta flat">awaiting check-in</span>
+                        <span class="delta flat">@Loc.T("dashboard.stat.awaitingcheckin")</span>
                     </div>
                     <div class="stat">
-                        <span class="label">Reports generated</span>
+                        <span class="label">@Loc.T("dashboard.stat.reportsgenerated")</span>
                         <span class="value">@_reportsThisWeek</span>
-                        <span class="delta flat">last 7 days</span>
+                        <span class="delta flat">@Loc.T("dashboard.stat.last7days")</span>
                     </div>
                 </div>
 
@@ -53,14 +54,14 @@
                     <div class="panel">
                         <div class="panel-head">
                             <div>
-                                <h2>Pending 交辦事項 by site</h2>
-                                <div class="sub">@_pendingAssignedCount total</div>
+                                <h2>@Loc.T("dashboard.panel.pendingbysite")</h2>
+                                <div class="sub">@_pendingAssignedCount @Loc.T("dashboard.panel.total")</div>
                             </div>
                         </div>
                         <div class="panel-body">
                             @if (_donutSlices.Count == 0)
                             {
-                                <MudText Typo="Typo.body2" Color="Color.Secondary">Nothing pending.</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">@Loc.T("dashboard.empty.nopending")</MudText>
                             }
                             else
                             {
@@ -76,12 +77,12 @@
                                             }
                                         </g>
                                         <text x="80" y="76" text-anchor="middle" class="donut-total">@_pendingAssignedCount</text>
-                                        <text x="80" y="94" text-anchor="middle" class="donut-caption">pending</text>
+                                        <text x="80" y="94" text-anchor="middle" class="donut-caption">@Loc.T("dashboard.donut.pending")</text>
                                     </svg>
                                     <div class="chart-legend">
                                         @foreach (var slice in _donutSlices)
                                         {
-                                            <span class="sw" style="--chip-color:@slice.Color">@slice.Label (@slice.Count)</span>
+                                            <span class="sw" style="--chip-color:@slice.Color">@Loc.TranslateSite(slice.Label) (@slice.Count)</span>
                                         }
                                     </div>
                                 </div>
@@ -92,27 +93,27 @@
                     <div class="panel">
                         <div class="panel-head">
                             <div>
-                                <h2>Pending 交辦事項</h2>
-                                <div class="sub">Not yet checked in</div>
+                                <h2>@Loc.T("dashboard.panel.pendingassigned")</h2>
+                                <div class="sub">@Loc.T("dashboard.panel.notcheckedin")</div>
                             </div>
                         </div>
                         <div class="panel-body pending-list-body">
                             @if (_pendingPreview.Count == 0)
                             {
-                                <MudText Typo="Typo.body2" Color="Color.Secondary">Nothing pending.</MudText>
+                                <MudText Typo="Typo.body2" Color="Color.Secondary">@Loc.T("dashboard.empty.nopending")</MudText>
                             }
                             else
                             {
                                 @foreach (var item in _pendingPreview)
                                 {
                                     <div style="font-size:12.5px;">
-                                        <span style="color:var(--ink-faint)">@item.Site</span> — @item.Description
+                                        <span style="color:var(--ink-faint)">@Loc.TranslateSite(item.Site)</span> — @item.Description
                                     </div>
                                 }
                                 @if (_pendingAssignedCount > _pendingPreview.Count)
                                 {
                                     <button type="button" class="link-button" @onclick="@(() => NavigationState.RequestNavigate(AppPage.Reports))">
-                                        … and @(_pendingAssignedCount - _pendingPreview.Count) more
+                                        @Loc.T("dashboard.and") @(_pendingAssignedCount - _pendingPreview.Count) @Loc.T("dashboard.more")
                                     </button>
                                 }
                             }
@@ -123,14 +124,14 @@
                 <div class="panel">
                     <div class="panel-head">
                         <div>
-                            <h2>Recent activity</h2>
-                            <div class="sub">Work items you changed, last 7 days</div>
+                            <h2>@Loc.T("dashboard.panel.recentactivity")</h2>
+                            <div class="sub">@Loc.T("dashboard.panel.recentactivitysub")</div>
                         </div>
                     </div>
                     @if (_activityGroups.Count == 0)
                     {
                         <div class="panel-body">
-                            <MudText Typo="Typo.body2" Color="Color.Secondary">No activity in the last 7 days.</MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">@Loc.T("dashboard.empty.noactivity")</MudText>
                         </div>
                     }
                     else
@@ -155,7 +156,7 @@
                             @if (_recentActivityTruncated)
                             {
                                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2">
-                                    Showing the most recent @_recentActivity.Count entries.
+                                    @Loc.T("dashboard.recentactivity.showing") @_recentActivity.Count @Loc.T("dashboard.recentactivity.entries")
                                 </MudText>
                             }
                         </div>
@@ -165,7 +166,7 @@
             break;
         default:
             <MudPaper Class="pa-4" Elevation="3">
-                <MudText Color="Color.Secondary">Not wired up yet.</MudText>
+                <MudText Color="Color.Secondary">@Loc.T("dashboard.notwiredup")</MudText>
             </MudPaper>
             break;
     }
@@ -174,10 +175,10 @@
 @code {
     private enum DashboardTab { Personal, Team }
 
-    private static readonly (DashboardTab Key, string Label)[] Tabs =
+    private (DashboardTab Key, string Label)[] Tabs =>
     [
-        (DashboardTab.Personal, "Personal"),
-        (DashboardTab.Team, "Team"),
+        (DashboardTab.Personal, Loc.T("dashboard.tab.personal")),
+        (DashboardTab.Team, Loc.T("dashboard.tab.team")),
     ];
 
     private const double DonutRadius = 60;
@@ -209,6 +210,7 @@
     protected override async Task OnInitializedAsync()
     {
         SyncService.Synced += OnSynced;
+        Loc.Changed += OnLanguageChanged;
         await SyncService.EnsureSyncedAsync();
 
         var pending = await AssignedItemRepository.GetPendingAsync();
@@ -265,7 +267,13 @@
         InvokeAsync(StateHasChanged);
     }
 
-    public void Dispose() => SyncService.Synced -= OnSynced;
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        SyncService.Synced -= OnSynced;
+        Loc.Changed -= OnLanguageChanged;
+    }
 
     private static List<DonutSlice> BuildDonutSlices(List<(string Label, int Count)> breakdown)
     {
@@ -288,21 +296,21 @@
         return slices;
     }
 
-    private static string FormatDayLabel(DateOnly date, DateOnly today) => date switch
+    private string FormatDayLabel(DateOnly date, DateOnly today) => date switch
     {
-        _ when date == today => "Today",
-        _ when date == today.AddDays(-1) => "Yesterday",
+        _ when date == today => Loc.T("dashboard.today"),
+        _ when date == today.AddDays(-1) => Loc.T("dashboard.yesterday"),
         _ => date.ToString("MM/dd"),
     };
 
-    private static string FormatDelta(double delta, string format = "0")
+    private string FormatDelta(double delta, string format = "0")
     {
         if (delta == 0)
         {
-            return "same as";
+            return Loc.T("dashboard.stat.sameas");
         }
 
         var sign = delta > 0 ? "+" : "";
-        return $"{sign}{delta.ToString(format)}";
+        return $"{sign}{delta.ToString(format)} {Loc.T("dashboard.stat.vsyesterday")}";
     }
 }

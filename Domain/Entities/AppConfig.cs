@@ -11,6 +11,23 @@ public sealed class AppConfig
     public AzureDevOpsConfig AzureDevOps { get; init; } = new();
     public SyncConfig Sync { get; init; } = new();
     public ReportsConfig Reports { get; init; } = new();
+    public UiConfig Ui { get; init; } = new();
+}
+
+public sealed class UiConfig
+{
+    /// <summary>
+    /// Only affects the live app's own UI chrome (nav labels, headers, hints,
+    /// buttons) — never the generated report (.md) output, which always
+    /// renders exactly as the template specifies regardless of this setting.
+    /// </summary>
+    public AppLanguage Language { get; init; } = AppLanguage.TraditionalChinese;
+}
+
+public enum AppLanguage
+{
+    TraditionalChinese,
+    English,
 }
 
 public sealed class AzureDevOpsConfig

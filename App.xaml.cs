@@ -34,6 +34,8 @@ public partial class App : Application
             await db.Database.MigrateAsync();
         }
 
+        await _host.Services.GetRequiredService<LocalizationService>().InitializeAsync();
+
         var mainWindow = _host.Services.GetRequiredService<MainWindow>();
         mainWindow.Show();
     }
@@ -83,6 +85,7 @@ public partial class App : Application
         services.AddSingleton<IReportTemplateRenderer, ScribanReportRenderer>();
         services.AddSingleton<ReportGenerationNotifier>();
         services.AddSingleton<AppNavigationState>();
+        services.AddSingleton<LocalizationService>();
         // Singleton, not Scoped: WPF BlazorWebView never creates a new DI
         // scope per request — it's one root scope for the entire app run —
         // so Scoped already behaved identically to Singleton here. Made

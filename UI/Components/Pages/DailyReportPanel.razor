@@ -10,12 +10,13 @@
 @inject IAppConfigProvider ConfigProvider
 @inject IReportTemplateRepository TemplateRepository
 @inject ISnackbar Snackbar
+@inject LocalizationService Loc
 
 <MudPaper Class="pa-4" Elevation="3">
     <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-4">
         <div>
-            <MudText Typo="Typo.h6">Daily report</MudText>
-            <MudText Typo="Typo.caption" Color="Color.Secondary">Today's work items and your running assigned list</MudText>
+            <MudText Typo="Typo.h6">@Loc.T("dailyreport.header")</MudText>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@Loc.T("dailyreport.headersub")</MudText>
         </div>
         <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
             <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Size="Size.Small" OnClick="() => ShiftDateAsync(-1)" />
@@ -35,8 +36,8 @@
     else if (_model is not null)
     {
         <div class="ledger-section">
-            <h3>今日工作事項</h3>
-            <div class="hint">ID syncs automatically — click the title to edit it, set % and status by hand</div>
+            <h3>@Loc.T("dailyreport.todayitems.header")</h3>
+            <div class="hint">@Loc.T("dailyreport.todayitems.hint")</div>
             <div class="log-list">
                 @foreach (var item in _model.TodayItems)
                 {
@@ -60,7 +61,7 @@
                                                     @onmousedown:preventDefault="true"
                                                     @onclick:stopPropagation="true"
                                                     @onclick="() => ToggleTitleSuggestions(item.Id)">
-                                                Suggest a title
+                                                @Loc.T("dailyreport.suggesttitle")
                                                 <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" />
                                             </button>
                                             @if (_titleSuggestionsOpenForWorkItemId == item.Id)
@@ -69,14 +70,14 @@
                                                     <button type="button" class="title-suggestion-option"
                                                             @onmousedown:preventDefault="true"
                                                             @onclick="() => ApplySuggestedTitleAsync(item.Id, item.ParentTitle!)">
-                                                        <span class="title-suggestion-label">Parent title</span>
+                                                        <span class="title-suggestion-label">@Loc.T("dailyreport.suggest.parenttitle")</span>
                                                         <span class="title-suggestion-preview">@item.ParentTitle</span>
                                                     </button>
                                                     @{ var titlePlusTitle = ParentTitleComposer.Compose(ParentTitleStrategy.ParentTitlePlusChildTitle, item.ParentTitle, item.Title)!; }
                                                     <button type="button" class="title-suggestion-option"
                                                             @onmousedown:preventDefault="true"
                                                             @onclick="() => ApplySuggestedTitleAsync(item.Id, titlePlusTitle)">
-                                                        <span class="title-suggestion-label">Parent title + this title</span>
+                                                        <span class="title-suggestion-label">@Loc.T("dailyreport.suggest.parenttitlepluschild")</span>
                                                         <span class="title-suggestion-preview">@titlePlusTitle</span>
                                                     </button>
                                                     @if (ParentTitleComposer.BuildPrefixed(item.ParentTitle!, item.Title) is { } prefixed)
@@ -84,14 +85,14 @@
                                                         <button type="button" class="title-suggestion-option"
                                                                 @onmousedown:preventDefault="true"
                                                                 @onclick="() => ApplySuggestedTitleAsync(item.Id, prefixed)">
-                                                            <span class="title-suggestion-label">Parent prefix + this title</span>
+                                                            <span class="title-suggestion-label">@Loc.T("dailyreport.suggest.parentprefixpluschild")</span>
                                                             <span class="title-suggestion-preview">@prefixed</span>
                                                         </button>
                                                     }
                                                     <button type="button" class="title-suggestion-option"
                                                             @onmousedown:preventDefault="true"
                                                             @onclick="() => ApplySuggestedTitleAsync(item.Id, item.Title)">
-                                                        <span class="title-suggestion-label">This title only</span>
+                                                        <span class="title-suggestion-label">@Loc.T("dailyreport.suggest.titleonly")</span>
                                                         <span class="title-suggestion-preview">@item.Title</span>
                                                     </button>
                                                 </div>
@@ -102,18 +103,18 @@
                             }
                             else
                             {
-                                <span class="title-editable" title="Click to edit the title used in the export" @onclick="() => StartEditingTitle(item.Id, item.ExportTitle)">@item.ExportTitle</span>
+                                <span class="title-editable" title="@Loc.T("dailyreport.clicktoedit")" @onclick="() => StartEditingTitle(item.Id, item.ExportTitle)">@item.ExportTitle</span>
                             }
                             <span class="pct-stepper">
                                 (<button type="button" class="pct-btn" @onclick="() => AdjustPercentAsync(item.Id, -10)">−</button>
                                 <span class="pct-value mono">@item.Percent%</span>
                                 <button type="button" class="pct-btn" @onclick="() => AdjustPercentAsync(item.Id, 10)">+</button>)
                             </span>
-                            <span class="hours-value mono">今日+@(item.HoursToday.ToString("0.#"))h（累計@(item.Hours.ToString("0.#"))h）</span>
+                            <span class="hours-value mono">@Loc.T("dailyreport.hours.today")@(item.HoursToday.ToString("0.#"))@Loc.T("dailyreport.hours.cumulative")@(item.Hours.ToString("0.#"))@Loc.T("dailyreport.hours.suffix")</span>
                             <span class="tag-wrap">
                                 <button type="button" class="tag-editable @(string.IsNullOrEmpty(item.Status) ? "unset" : "")"
                                         @onclick="() => ToggleStatusMenu(item.Id)">
-                                    @(string.IsNullOrEmpty(item.Status) ? "+ status" : item.Status)
+                                    @(string.IsNullOrEmpty(item.Status) ? Loc.T("dailyreport.addstatus") : Loc.TranslateManualStatus(item.Status))
                                 </button>
                                 @if (_openStatusMenuForWorkItemId == item.Id)
                                 {
@@ -121,17 +122,17 @@
                                     <div class="tag-popup" @onclick:stopPropagation="true">
                                         @foreach (var status in StatusOptions)
                                         {
-                                            <button type="button" class="tag-popup-option" @onclick="() => SetStatusAsync(item.Id, status)">@status</button>
+                                            <button type="button" class="tag-popup-option" @onclick="() => SetStatusAsync(item.Id, status)">@Loc.TranslateManualStatus(status)</button>
                                         }
-                                        <button type="button" class="tag-popup-option tag-popup-option-clear" @onclick="() => SetStatusAsync(item.Id, string.Empty)">+ status</button>
+                                        <button type="button" class="tag-popup-option tag-popup-option-clear" @onclick="() => SetStatusAsync(item.Id, string.Empty)">@Loc.T("dailyreport.addstatus")</button>
                                     </div>
                                 }
                             </span>
                             @if (item.ParentId is not null)
                             {
                                 <div class="parent-hint">
-                                    ↳ 需求
-                                    <span class="parent-hint-clickable" title="Open in Azure DevOps"
+                                    @Loc.T("dailyreport.parenthint")
+                                    <span class="parent-hint-clickable" title="@Loc.T("dailyreport.openinado")"
                                           @onclick="() => OpenWorkItem(item.ParentId!.Value)">#@item.ParentId</span>
                                     ：@item.ParentTitle
                                 </div>
@@ -145,13 +146,13 @@
         <MudDivider Class="my-4" />
 
         <div class="ledger-section">
-            <h3>交辦事項</h3>
-            <div class="hint">Checked in but not yet confirmed live — tick off once deployed to production</div>
+            <h3>@Loc.T("dailyreport.assigned.header")</h3>
+            <div class="hint">@Loc.T("dailyreport.assigned.hint")</div>
             <div class="log-list" @ref="_assignedListElement" @key="_listRenderGeneration">
                 @foreach (var item in _model.AssignedItems)
                 {
                     <div @key="item.LocalId" class="log-row" data-drag-id="@item.LocalId">
-                        <span class="drag-handle" title="Drag to reorder">
+                        <span class="drag-handle" title="@Loc.T("dailyreport.dragtoreorder")">
                             <MudIcon Icon="@Icons.Material.Filled.DragIndicator" Size="Size.Small" />
                         </span>
                         <span class="num mono">@item.Index</span>
@@ -169,17 +170,17 @@
                                        @onchange="@((ChangeEventArgs e) => ToggleCheckedInAsync(item.LocalId, (bool)(e.Value ?? false)))" />
                                 @if (item.CheckinDate is not null)
                                 {
-                                    @:@(item.CheckinDate)已簽入
+                                    @:@(item.CheckinDate)@Loc.T("dailyreport.checkedin")
                                 }
                                 else
                                 {
-                                    @:未簽入
+                                    @:@Loc.T("dailyreport.notcheckedin")
                                 }
                             </label>
                             （@(item.CreatedDate)）
                             @if (!string.IsNullOrEmpty(item.Status))
                             {
-                                <span class="tag-readonly" title="Current status of the linked Azure DevOps ticket">@item.Status</span>
+                                <span class="tag-readonly" title="@Loc.T("dailyreport.adostatus.tooltip")">@Loc.TranslateAdoStatus(item.Status)</span>
                             }
                         </div>
                         <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => EditAssignedItemAsync(item.LocalId))" />
@@ -190,22 +191,22 @@
                     {
                         <div class="log-add-form">
                             <MudGrid>
-                                <MudItem xs="4"><MudTextField T="string" @bind-Value="_newWorkItemId" Label="Work item ID" /></MudItem>
-                                <MudItem xs="4"><MudTextField T="string" @bind-Value="_newTicketRef" Label="Ticket ref" /></MudItem>
+                                <MudItem xs="4"><MudTextField T="string" @bind-Value="_newWorkItemId" Label="@Loc.T("dailyreport.workitemid")" /></MudItem>
+                                <MudItem xs="4"><MudTextField T="string" @bind-Value="_newTicketRef" Label="@Loc.T("dailyreport.ticketref")" /></MudItem>
                                 <MudItem xs="4">
-                                    <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_newSites" Label="Site">
-                                        <MudSelectItem Value="@("山3")">山3（簡站）站</MudSelectItem>
-                                        <MudSelectItem Value="@("山5")">山5（繁站）站</MudSelectItem>
-                                        <MudSelectItem Value="@("海1")">海1站</MudSelectItem>
+                                    <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_newSites" Label="@Loc.T("dailyreport.site")">
+                                        <MudSelectItem Value="@("山3")">@Loc.T("site.mountain3.label")</MudSelectItem>
+                                        <MudSelectItem Value="@("山5")">@Loc.T("site.mountain5.label")</MudSelectItem>
+                                        <MudSelectItem Value="@("海1")">@Loc.T("site.sea1.label")</MudSelectItem>
                                     </MudSelect>
                                 </MudItem>
-                                <MudItem xs="12"><MudTextField T="string" @bind-Value="_newDescription" Label="Description" /></MudItem>
+                                <MudItem xs="12"><MudTextField T="string" @bind-Value="_newDescription" Label="@Loc.T("dailyreport.description")" /></MudItem>
                             </MudGrid>
                             <div class="checkin-grid mt-3">
-                                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="checkin-grid-label-created">Ticket created on</MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="checkin-grid-label-created">@Loc.T("dailyreport.createdon")</MudText>
                                 <label class="checkin-toggle checkin-grid-label-checkin">
                                     <input type="checkbox" checked="@_newIsCheckedIn" @onchange="@((ChangeEventArgs e) => _newIsCheckedIn = (bool)(e.Value ?? false))" />
-                                    Checked in on
+                                    @Loc.T("dailyreport.checkedinon")
                                 </label>
 
                                 <div class="checkin-grid-field-created">
@@ -225,8 +226,8 @@
                                     }
                                 </div>
                                 <div class="checkin-grid-actions">
-                                    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAssignedItemAsync">Save</MudButton>
-                                    <MudButton OnClick="CancelEdit">Cancel</MudButton>
+                                    <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAssignedItemAsync">@Loc.T("dailyreport.save")</MudButton>
+                                    <MudButton OnClick="CancelEdit">@Loc.T("dailyreport.cancel")</MudButton>
                                 </div>
                             </div>
                         </div>
@@ -237,7 +238,7 @@
 
         <div class="mt-2">
             <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="ToggleAddForm">
-                Add item
+                @Loc.T("dailyreport.additem")
             </MudButton>
         </div>
 
@@ -245,22 +246,22 @@
         {
             <div class="log-add-form">
                 <MudGrid>
-                    <MudItem xs="4"><MudTextField T="string" @bind-Value="_newWorkItemId" Label="Work item ID" /></MudItem>
-                    <MudItem xs="4"><MudTextField T="string" @bind-Value="_newTicketRef" Label="Ticket ref" /></MudItem>
+                    <MudItem xs="4"><MudTextField T="string" @bind-Value="_newWorkItemId" Label="@Loc.T("dailyreport.workitemid")" /></MudItem>
+                    <MudItem xs="4"><MudTextField T="string" @bind-Value="_newTicketRef" Label="@Loc.T("dailyreport.ticketref")" /></MudItem>
                     <MudItem xs="4">
-                        <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_newSites" Label="Site">
-                            <MudSelectItem Value="@("山3")">山3（簡站）站</MudSelectItem>
-                            <MudSelectItem Value="@("山5")">山5（繁站）站</MudSelectItem>
-                            <MudSelectItem Value="@("海1")">海1站</MudSelectItem>
+                        <MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_newSites" Label="@Loc.T("dailyreport.site")">
+                            <MudSelectItem Value="@("山3")">@Loc.T("site.mountain3.label")</MudSelectItem>
+                            <MudSelectItem Value="@("山5")">@Loc.T("site.mountain5.label")</MudSelectItem>
+                            <MudSelectItem Value="@("海1")">@Loc.T("site.sea1.label")</MudSelectItem>
                         </MudSelect>
                     </MudItem>
-                    <MudItem xs="12"><MudTextField T="string" @bind-Value="_newDescription" Label="Description" /></MudItem>
+                    <MudItem xs="12"><MudTextField T="string" @bind-Value="_newDescription" Label="@Loc.T("dailyreport.description")" /></MudItem>
                 </MudGrid>
                 <div class="checkin-grid mt-3">
-                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="checkin-grid-label-created">Ticket created on</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="checkin-grid-label-created">@Loc.T("dailyreport.createdon")</MudText>
                     <label class="checkin-toggle checkin-grid-label-checkin">
                         <input type="checkbox" checked="@_newIsCheckedIn" @onchange="@((ChangeEventArgs e) => _newIsCheckedIn = (bool)(e.Value ?? false))" />
-                        Checked in on
+                        @Loc.T("dailyreport.checkedinon")
                     </label>
 
                     <div class="checkin-grid-field-created">
@@ -280,8 +281,8 @@
                         }
                     </div>
                     <div class="checkin-grid-actions">
-                        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAssignedItemAsync">Add</MudButton>
-                        <MudButton OnClick="@(() => _showAddForm = false)">Cancel</MudButton>
+                        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAssignedItemAsync">@Loc.T("dailyreport.add")</MudButton>
+                        <MudButton OnClick="@(() => _showAddForm = false)">@Loc.T("dailyreport.cancel")</MudButton>
                     </div>
                 </div>
             </div>
@@ -289,7 +290,7 @@
 
         <div class="mt-4">
             <MudButton Color="Color.Secondary" Variant="Variant.Filled" OnClick="GenerateAsync" StartIcon="@Icons.Material.Filled.Download">
-                Generate &amp; export .md
+                @Loc.T("dailyreport.generateexport")
             </MudButton>
         </div>
     }
@@ -340,8 +341,11 @@
         var config = await ConfigProvider.LoadAsync();
         _adoBaseUrl = config.AzureDevOps.BaseUrl.TrimEnd('/');
         SyncService.Synced += OnSynced;
+        Loc.Changed += OnLanguageChanged;
         await LoadAsync();
     }
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
 
     // Without this, a sync that completes while this page is already open
     // (an auto-sync tick, or "Sync now" clicked from another page) never
@@ -369,7 +373,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Couldn't open ticket: {ex.Message}", Severity.Error);
+            Snackbar.Add($"{Loc.T("dailyreport.couldntopenticket")}: {ex.Message}", Severity.Error);
         }
     }
 
@@ -396,7 +400,7 @@
         }
         catch (Exception ex)
         {
-            _loadError = $"Couldn't load today's items: {ex.Message}";
+            _loadError = $"{Loc.T("dailyreport.couldntloadtoday")}: {ex.Message}";
         }
         finally
         {
@@ -582,6 +586,7 @@
     public async ValueTask DisposeAsync()
     {
         SyncService.Synced -= OnSynced;
+        Loc.Changed -= OnLanguageChanged;
 
         if (_dragReorderHandle is not null)
         {
@@ -642,14 +647,14 @@
     // markup — Razor's whitespace trimming around @if is inconsistent
     // depending on whether the block renders, which was producing " - " in
     // some rows and "- " (or "  - ") in others for the exact same template.
-    private static string BuildTicketAndSiteSuffix(AssignedItemModel item)
+    private string BuildTicketAndSiteSuffix(AssignedItemModel item)
     {
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(item.TicketRef))
         {
             parts.Add(item.TicketRef);
         }
-        parts.Add(item.Site);
+        parts.Add(Loc.TranslateSite(item.Site));
         return " - " + string.Join(" - ", parts);
     }
 
@@ -664,9 +669,9 @@
         // a repeat click from inheriting an old toast's almost-expired timer,
         // but without this it stacks a new toast under the old one instead.
         Snackbar.Clear();
-        Snackbar.Add("Marked as deployed", Severity.Success, options =>
+        Snackbar.Add(Loc.T("dailyreport.markeddeployed"), Severity.Success, options =>
         {
-            options.Action = "Undo";
+            options.Action = Loc.T("dailyreport.undo");
             // MudBlazor defaults RequireInteraction to true whenever an
             // Action is set (so an Undo button isn't missed) — but that
             // means it never auto-dismisses. Overriding back to the normal
@@ -800,7 +805,7 @@
         }
 
         await RefreshAssignedItemsAsync();
-        Snackbar.Add("Deleted", Severity.Success);
+        Snackbar.Add(Loc.T("dailyreport.deleted"), Severity.Success);
     }
 
     private async Task SaveAssignedItemAsync()
@@ -814,7 +819,7 @@
         // can't be checked in before it was created.
         if (_newIsCheckedIn && _newCheckedInDate < _newCreatedDate)
         {
-            Snackbar.Add("Checked-in date can't be before the created date", Severity.Error);
+            Snackbar.Add(Loc.T("dailyreport.checkindatevalidation"), Severity.Error);
             return;
         }
 
@@ -860,6 +865,6 @@
         var template = saved?.Source ?? DefaultReportTemplates.DailyReport;
 
         var exportedPath = await ReportService.GenerateAndExportAsync(template, _selectedDate);
-        Snackbar.Add($"Exported to {exportedPath}", Severity.Success);
+        Snackbar.Add($"{Loc.T("dailyreport.exportedto")} {exportedPath}", Severity.Success);
     }
 }
