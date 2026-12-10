@@ -1,10 +1,13 @@
+@using System.Diagnostics
 @using WorkReportTool.Domain.Abstractions
 @using WorkReportTool.Domain.Entities
 @implements IDisposable
 @inject AzureDevOpsSyncService SyncService
 @inject IAssignedItemRepository AssignedItemRepository
 @inject IGeneratedReportRepository GeneratedReportRepository
+@inject IAppConfigProvider ConfigProvider
 @inject AppNavigationState NavigationState
+@inject ISnackbar Snackbar
 @inject LocalizationService Loc
 
 
@@ -145,7 +148,7 @@
                                     {
                                         <div class="log-row">
                                             <span class="body">
-                                                <span class="mono" style="color:var(--ink-faint)">#@evt.WorkItemId</span>
+                                                <button type="button" class="id-link mono" @onclick="() => OpenWorkItem(evt.WorkItemId)">#@evt.WorkItemId</button>
                                                 @evt.WorkItemTitle — @evt.Description
                                             </span>
                                             <span class="mono" style="color:var(--ink-faint); flex:none;">@evt.Timestamp.ToLocalTime().ToString("h:mm tt")</span>
@@ -206,12 +209,16 @@
     private List<WorkItemActivity> _recentActivity = [];
     private List<ActivityDayGroup> _activityGroups = [];
     private bool _recentActivityTruncated;
+    private string _adoBaseUrl = "";
 
     protected override async Task OnInitializedAsync()
     {
         SyncService.Synced += OnSynced;
         Loc.Changed += OnLanguageChanged;
         await SyncService.EnsureSyncedAsync();
+
+        var config = await ConfigProvider.LoadAsync();
+        _adoBaseUrl = config.AzureDevOps.BaseUrl.TrimEnd('/');
 
         var pending = await AssignedItemRepository.GetPendingAsync();
         _pendingAssignedCount = pending.Count;
@@ -268,6 +275,23 @@
     }
 
     private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    private void OpenWorkItem(int workItemId)
+    {
+        if (string.IsNullOrWhiteSpace(_adoBaseUrl))
+        {
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo($"{_adoBaseUrl}/_workitems/edit/{workItemId}") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"{Loc.T("dailyreport.couldntopenticket")}: {ex.Message}", Severity.Error);
+        }
+    }
 
     public void Dispose()
     {
