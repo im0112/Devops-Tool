@@ -70,7 +70,7 @@ public sealed class LocalizationService(IAppConfigProvider configProvider)
     private static readonly Dictionary<string, string> ManualStatuses = new()
     {
         ["已簽入"] = "Checked in",
-        ["已擱置"] = "On hold",
+        ["已擱置"] = "Shelved",
     };
 
     /// <summary>
