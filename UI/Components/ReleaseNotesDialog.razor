@@ -1,3 +1,4 @@
+@implements IDisposable
 @inject AppUpdateService UpdateService
 @inject ISnackbar Snackbar
 @inject LocalizationService Loc
@@ -5,7 +6,7 @@
 <MudDialog>
     <TitleContent>@Loc.T("update.available") @UpdateInfo.Version</TitleContent>
     <DialogContent>
-        <pre class="release-notes-text">@UpdateInfo.ReleaseNotes</pre>
+        <pre class="release-notes-text">@DisplayedNotes</pre>
         @if (_updating)
         {
             <MudProgressLinear Color="Color.Primary" Value="_progressPercent" Class="mt-3" />
@@ -28,6 +29,35 @@
 
     private bool _updating;
     private double _progressPercent;
+
+    // Release notes written since v1.2.1 put an English section then a
+    // line containing only "---" then a Traditional Chinese section (see
+    // release-notes drafting — shown to the user for approval before every
+    // release). Older releases (or a future note someone writes without the
+    // separator) have no split — show the whole raw text rather than guessing.
+    private string DisplayedNotes
+    {
+        get
+        {
+            var notes = UpdateInfo.ReleaseNotes ?? "";
+            var lines = notes.Replace("\r\n", "\n").Split('\n');
+            var separatorIndex = Array.FindIndex(lines, l => l.Trim() == "---");
+            if (separatorIndex < 0)
+            {
+                return notes;
+            }
+
+            var english = string.Join('\n', lines[..separatorIndex]).Trim();
+            var chinese = string.Join('\n', lines[(separatorIndex + 1)..]).Trim();
+            return Loc.Language == AppLanguage.English ? english : chinese;
+        }
+    }
+
+    protected override void OnInitialized() => Loc.Changed += OnLanguageChanged;
+
+    private void OnLanguageChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Loc.Changed -= OnLanguageChanged;
 
     private async Task UpdateAsync()
     {
