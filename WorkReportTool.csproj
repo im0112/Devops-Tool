@@ -10,15 +10,18 @@
     <!-- Bump this for every release published to GitHub — AppUpdateService
          compares it against the latest release tag to decide if an update
          is available. Keep it in sync with the git tag (vX.Y.Z -> X.Y.Z). -->
-    <Version>1.1.5</Version>
+    <Version>1.1.6</Version>
 
-    <!-- Release packaging: these three together turn ~190 loose DLLs (incl.
-         ~13 unused translated-error-message folders for Microsoft's own
-         libraries) into one self-contained exe plus wwwroot. -->
+    <!-- Framework-dependent, not self-contained: the exe (a small native
+         apphost) and WorkReportTool.dll (just this app's own code) stay
+         small, relying on the shared .NET/WPF runtime already installed on
+         this machine instead of bundling a full private copy of it. Only
+         viable because this app only ever runs on machines that already
+         have the matching Microsoft.WindowsDesktop.App runtime installed
+         (check with "dotnet list-runtimes") — there's no prompt to install
+         it if missing, the app just fails to launch. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <SelfContained>true</SelfContained>
-    <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <SelfContained>false</SelfContained>
     <!-- Only the languages this app's own UI actually uses — everything
          else was just localized error strings for framework internals. -->
     <SatelliteResourceLanguages>en;zh-Hans;zh-Hant</SatelliteResourceLanguages>
