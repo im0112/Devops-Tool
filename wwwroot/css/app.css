@@ -541,6 +541,8 @@ body {
     --stamp: #B97A26;
     --stamp-strong: #8F5D18;
     --stamp-wash: #F6EADA;
+    --success-strong: #2E7D32;
+    --success-wash: #E3F3E6;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -557,6 +559,8 @@ body {
         --stamp: #D99B45;
         --stamp-strong: #E8B36A;
         --stamp-wash: #2E2112;
+        --success-strong: #6FCF7E;
+        --success-wash: #16301A;
     }
 }
 
@@ -1251,9 +1255,9 @@ body {
     justify-content: center;
 }
 
-.pat-help-badge-accent {
-    background: #E3F3E6;
-    color: #2E7D32;
+.pat-help-badge-success {
+    background: var(--success-wash);
+    color: var(--success-strong);
 }
 
 .pat-help-badge-warn {
