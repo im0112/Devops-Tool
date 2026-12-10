@@ -95,10 +95,13 @@ if ($LASTEXITCODE -ne 0) {
 
 # --- 3b. Strip files not needed at runtime (verified the app still runs
 # correctly without them — just doc comments / debug symbols / a manifest
-# that BlazorWebView's own asset serving doesn't use) ---
+# that BlazorWebView's own asset serving doesn't use, and the WinForms
+# flavor of WebView2's control, bundled alongside the WPF one we actually
+# use but never referenced by any of our own code) ---
 Get-ChildItem -Path $PublishDir -Filter '*.xml' | Remove-Item -Force
 Remove-Item (Join-Path $PublishDir 'WorkReportTool.pdb') -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $PublishDir 'WorkReportTool.staticwebassets.endpoints.json') -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $PublishDir 'Microsoft.Web.WebView2.WinForms.dll') -Force -ErrorAction SilentlyContinue
 
 # --- 4. Zip the publish output (contents at the zip root) ---
 if (Test-Path $ZipPath) {
