@@ -51,6 +51,13 @@ public sealed class AzureDevOpsSyncService(
     private bool _loadedFromDisk;
     private Timer? _autoSyncTimer;
 
+    // Distinct from LastSyncedAtUtc (only set on success): tracks when a sync
+    // was last ATTEMPTED, success or failure, so a run of failures backs off
+    // by RetryDelayAfterFailure instead of every page mount or timer tick
+    // treating "never successfully synced" as "due immediately" and retrying
+    // in a tight loop against a server that's still down.
+    private DateTimeOffset? _lastSyncAttemptUtc;
+
     public DailyReportModel? TodayReport { get; private set; }
     public DailyReportModel? YesterdayReport { get; private set; }
     public IReadOnlyList<WorkItemActivity> RecentActivity { get; private set; } = [];
@@ -153,6 +160,17 @@ public sealed class AzureDevOpsSyncService(
             return;
         }
 
+        // The last attempt failed (bad PAT, server unreachable, etc.) without
+        // ever reaching LastSyncedAtUtc — back off instead of the dueIn-below
+        // calculation treating "never synced" as "due immediately", which
+        // retried in a tight ~20s loop (one HttpClient timeout's worth) with
+        // no gap between attempts.
+        if (LastSyncError is not null)
+        {
+            _autoSyncTimer.Change(RetryDelayAfterFailure, Timeout.InfiniteTimeSpan);
+            return;
+        }
+
         var dueIn = LastSyncedAtUtc is { } lastSynced
             ? lastSynced.AddMinutes(intervalMinutes) - DateTimeOffset.UtcNow
             : TimeSpan.Zero;
@@ -187,6 +205,15 @@ public sealed class AzureDevOpsSyncService(
 
     private async Task<bool> NeedsSyncAsync(CancellationToken cancellationToken)
     {
+        // A recent failed attempt (LastSyncedAtUtc never got set) shouldn't
+        // mean "due immediately" to every page that mounts in the meantime —
+        // back off the same as the auto-sync timer does.
+        if (LastSyncError is not null && _lastSyncAttemptUtc is { } lastAttempt &&
+            DateTimeOffset.UtcNow - lastAttempt < RetryDelayAfterFailure)
+        {
+            return false;
+        }
+
         if (LastSyncedAtUtc is null)
         {
             return true;
@@ -230,6 +257,7 @@ public sealed class AzureDevOpsSyncService(
     {
         IsSyncing = true;
         SyncStateChanged?.Invoke();
+        _lastSyncAttemptUtc = DateTimeOffset.UtcNow;
         try
         {
             await SyncCoreAsync(cancellationToken);
