@@ -35,22 +35,60 @@
     // release-notes drafting — shown to the user for approval before every
     // release). Older releases (or a future note someone writes without the
     // separator) have no split — show the whole raw text rather than guessing.
+    //
+    // UpdateInfo.ReleaseNotes isn't necessarily just one release's body
+    // though — AppUpdateService.CheckForUpdateAsync combines every skipped
+    // release's notes into one string (each block starting with its own
+    // "vX.Y.Z" tag line) when the installed version is several releases
+    // behind. Splitting on the first "---" alone would treat everything
+    // after it — including a DIFFERENT release's English section — as "the
+    // Chinese half", so each tag-delimited block is split independently.
     private string DisplayedNotes
     {
         get
         {
             var notes = UpdateInfo.ReleaseNotes ?? "";
             var lines = notes.Replace("\r\n", "\n").Split('\n');
-            var separatorIndex = Array.FindIndex(lines, l => l.Trim() == "---");
-            if (separatorIndex < 0)
+
+            var blockStarts = new List<int>();
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (System.Text.RegularExpressions.Regex.IsMatch(lines[i].Trim(), @"^v\d+\.\d+\.\d+$"))
+                {
+                    blockStarts.Add(i);
+                }
+            }
+
+            if (blockStarts.Count == 0)
             {
                 return notes;
             }
 
-            var english = string.Join('\n', lines[..separatorIndex]).Trim();
-            var chinese = string.Join('\n', lines[(separatorIndex + 1)..]).Trim();
-            return Loc.Language == AppLanguage.English ? english : chinese;
+            var blocks = new List<string>();
+            for (var b = 0; b < blockStarts.Count; b++)
+            {
+                var start = blockStarts[b];
+                var end = b + 1 < blockStarts.Count ? blockStarts[b + 1] : lines.Length;
+                var tag = lines[start].Trim();
+                var body = PickLanguage(lines[(start + 1)..end]);
+                blocks.Add($"{tag}\n{body}");
+            }
+
+            return string.Join("\n\n", blocks).Trim();
         }
+    }
+
+    private string PickLanguage(string[] bodyLines)
+    {
+        var separatorIndex = Array.FindIndex(bodyLines, l => l.Trim() == "---");
+        if (separatorIndex < 0)
+        {
+            return string.Join('\n', bodyLines).Trim();
+        }
+
+        var english = string.Join('\n', bodyLines[..separatorIndex]).Trim();
+        var chinese = string.Join('\n', bodyLines[(separatorIndex + 1)..]).Trim();
+        return Loc.Language == AppLanguage.English ? english : chinese;
     }
 
     protected override void OnInitialized() => Loc.Changed += OnLanguageChanged;
