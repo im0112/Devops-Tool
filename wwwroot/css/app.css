@@ -866,46 +866,42 @@ body {
 
 .log-add-form {
     margin-top: 12px;
-    padding: 14px;
+    padding: 18px 20px;
     border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--surface-sunken);
+    border-radius: 10px;
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgba(20, 20, 16, .06), 0 4px 12px rgba(20, 20, 16, .05);
 }
 
-.checkin-grid {
-    display: grid;
-    grid-template-columns: auto 140px 1fr;
-    column-gap: 20px;
-    row-gap: 4px;
-    align-items: center;
-}
-
-.checkin-grid-label-created {
-    grid-column: 1;
-    grid-row: 1;
-}
-
-.checkin-grid-label-checkin {
-    grid-column: 2;
-    grid-row: 1;
-}
-
-.checkin-grid-field-created {
-    grid-column: 1;
-    grid-row: 2;
-}
-
-.checkin-grid-field-checkin {
-    grid-column: 2;
-    grid-row: 2;
-}
-
-.checkin-grid-actions {
-    grid-column: 3;
-    grid-row: 2;
+.assigned-form-header {
     display: flex;
     align-items: center;
     gap: 8px;
+    color: var(--accent-strong);
+    margin-bottom: 14px;
+}
+
+.assigned-form-footer {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 24px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.assigned-form-date-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.assigned-form-actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
 }
 
 .checkin-toggle {
@@ -952,18 +948,17 @@ body {
     color: var(--ink-faint);
 }
 
-/* fills the fixed-width .checkin-grid column so toggling "Checked in on"
-   never shifts the Add/Cancel buttons — same width whether showing a real
-   date or the "—" placeholder. date-picker-root is display:inline-block by
-   default (shrinks to content), so it has to be forced to block/100% too,
-   or the width:100% on .date-field below it has nothing to stretch against. */
-.checkin-grid-field-checkin .date-picker-root {
+/* Fixed width so toggling "Checked in on" doesn't reflow the date group's
+   own width — date-picker-root is display:inline-block by default (shrinks
+   to content), so it has to be forced to block/100% too, or the width:100%
+   on .date-field below it has nothing to stretch against. */
+.assigned-form-date-group .date-picker-root {
     display: block;
-    width: 100%;
+    width: 160px;
 }
 
-.checkin-grid-field-checkin .date-field,
-.checkin-grid-field-checkin .date-field-placeholder {
+.assigned-form-date-group .date-field,
+.assigned-form-date-group .date-field-placeholder {
     width: 100%;
     box-sizing: border-box;
 }

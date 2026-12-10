@@ -281,6 +281,7 @@ public sealed class LocalizationService(IAppConfigProvider configProvider)
         ["dailyreport.cancel"] = ("取消", "Cancel"),
         ["dailyreport.add"] = ("新增", "Add"),
         ["dailyreport.additem"] = ("新增項目", "Add item"),
+        ["dailyreport.edititem"] = ("編輯項目", "Edit item"),
         ["dailyreport.generateexport"] = ("產生並匯出 .md", "Generate & export .md"),
         ["dailyreport.markeddeployed"] = ("已標記為已部署", "Marked as deployed"),
         ["dailyreport.undo"] = ("復原", "Undo"),
