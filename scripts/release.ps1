@@ -87,8 +87,8 @@ try {
 if (Test-Path $PublishDir) {
     Remove-Item $PublishDir -Recurse -Force
 }
-Write-Host "Publishing (framework-dependent, win-x64, Release)..." -ForegroundColor Cyan
-dotnet publish $CsprojPath -c Release -r win-x64 --self-contained false -o $PublishDir
+Write-Host "Publishing (self-contained single-file, win-x64, Release)..." -ForegroundColor Cyan
+dotnet publish $CsprojPath -c Release -r win-x64 --self-contained true -o $PublishDir
 if ($LASTEXITCODE -ne 0) {
     throw "dotnet publish failed with exit code $LASTEXITCODE"
 }

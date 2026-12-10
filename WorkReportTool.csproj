@@ -10,18 +10,22 @@
     <!-- Bump this for every release published to GitHub — AppUpdateService
          compares it against the latest release tag to decide if an update
          is available. Keep it in sync with the git tag (vX.Y.Z -> X.Y.Z). -->
-    <Version>1.1.12</Version>
+    <Version>1.1.13</Version>
 
-    <!-- Framework-dependent, not self-contained: the exe (a small native
-         apphost) and WorkReportTool.dll (just this app's own code) stay
-         small, relying on the shared .NET/WPF runtime already installed on
-         this machine instead of bundling a full private copy of it. Only
-         viable because this app only ever runs on machines that already
-         have the matching Microsoft.WindowsDesktop.App runtime installed
-         (check with "dotnet list-runtimes") — there's no prompt to install
-         it if missing, the app just fails to launch. -->
+    <!-- Self-contained single-file: one exe, zero loose dependency DLLs
+         visible. EnableCompressionInSingleFile shrinks it from ~180MB to
+         ~75MB by compressing the bundled assemblies — doesn't touch the
+         trimmer/linker at all (NETSDK1168 blocks actual trimming/AOT for
+         WPF — confirmed by testing, not just docs), so this is purely a
+         "zip what's bundled inside the exe" feature, nothing risky. A
+         framework-dependent build (exe ~190KB, ~62 DLLs beside it) is
+         smaller still but was rejected for the loose DLLs; this is the
+         best available middle ground on this stack. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <SelfContained>false</SelfContained>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <!-- Only the languages this app's own UI actually uses — everything
          else was just localized error strings for framework internals. -->
     <SatelliteResourceLanguages>en;zh-Hans;zh-Hant</SatelliteResourceLanguages>
