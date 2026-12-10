@@ -55,6 +55,14 @@ public sealed class DailyReportService(
         }
 
         var pending = await assignedItemRepository.GetPendingAsync(cancellationToken);
+
+        // Read-only, pulled live from Azure DevOps (System.State on whatever
+        // ticket each item links to) — not every 交辦事項 row has a
+        // WorkItemId (some are ad-hoc, no ticket at all), so only look up
+        // the ones that do.
+        var linkedIds = pending.Where(i => i.WorkItemId.HasValue).Select(i => i.WorkItemId!.Value).Distinct().ToList();
+        var states = await azureDevOpsClient.GetWorkItemStatesAsync(linkedIds, cancellationToken);
+
         var assignedItems = pending
             .Select((item, index) => new AssignedItemModel(
                 Index: index + 1,
@@ -64,7 +72,8 @@ public sealed class DailyReportService(
                 Site: item.Site,
                 Title: item.Description,
                 CheckinDate: item.CheckedInOn?.ToString("MM/dd"),
-                CreatedDate: item.CreatedOn?.ToString("MM/dd")))
+                CreatedDate: item.CreatedOn?.ToString("MM/dd"),
+                Status: item.WorkItemId.HasValue && states.TryGetValue(item.WorkItemId.Value, out var state) ? state : ""))
             .ToList();
 
         return new DailyReportModel(date.ToString("MM/dd"), todayItems, assignedItems);

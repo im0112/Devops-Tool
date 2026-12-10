@@ -16,6 +16,17 @@ public interface IAzureDevOpsClient
     Task<IReadOnlyList<WorkItemActivity>> GetRecentActivityAsync(int days, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Current Azure DevOps state (System.State) for arbitrary work item IDs —
+    /// used for 交辦事項 items that link to a ticket, read-only display only
+    /// (not every linked ticket is a task; parent/requirement-level tickets
+    /// do carry a meaningful state, unlike the task-level items this app
+    /// otherwise deals with — see the comment on AzureDevOpsClient). IDs with
+    /// no result (deleted, or the lookup failed) are simply absent from the
+    /// returned dictionary rather than throwing.
+    /// </summary>
+    Task<IReadOnlyDictionary<int, string>> GetWorkItemStatesAsync(IReadOnlyList<int> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Checks that the given (not-yet-saved) URL/token can actually reach
     /// and authenticate against the server — for the Settings page's "Test
     /// connection" button, before the user commits unverified values.

@@ -28,4 +28,5 @@ public sealed record AssignedItemModel(
     string Site,
     string Title,
     string? CheckinDate,
-    string? CreatedDate);
+    string? CreatedDate,
+    string Status);

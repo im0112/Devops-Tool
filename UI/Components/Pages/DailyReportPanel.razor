@@ -163,6 +163,10 @@
                                 }
                                 @(BuildTicketAndSiteSuffix(item))
                             </span>
+                            @if (!string.IsNullOrEmpty(item.Status))
+                            {
+                                <span class="tag-readonly" title="Current status of the linked Azure DevOps ticket">@item.Status</span>
+                            }
                             — @(item.Title)，
                             <label class="checkin-row-toggle">
                                 <input type="checkbox" checked="@(item.CheckinDate is not null)"
@@ -612,6 +616,11 @@
         }
 
         var pending = await AssignedItemRepository.GetPendingAsync();
+        // Status is pulled live from Azure DevOps elsewhere (see
+        // DailyReportService) — reuse whatever the current model already has
+        // rather than re-querying ADO just to refresh this purely-local
+        // deploy/undo change.
+        var statusByLocalId = _model.AssignedItems.ToDictionary(i => i.LocalId, i => i.Status);
         var assignedItems = pending
             .Select((item, index) => new AssignedItemModel(
                 Index: index + 1,
@@ -621,7 +630,8 @@
                 Site: item.Site,
                 Title: item.Description,
                 CheckinDate: item.CheckedInOn?.ToString("MM/dd"),
-                CreatedDate: item.CreatedOn?.ToString("MM/dd")))
+                CreatedDate: item.CreatedOn?.ToString("MM/dd"),
+                Status: statusByLocalId.GetValueOrDefault(item.Id, "")))
             .ToList();
 
         _model = _model with { AssignedItems = assignedItems };

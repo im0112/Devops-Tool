@@ -796,6 +796,20 @@ body {
     display: inline-block;
 }
 
+/* Read-only status pulled live from Azure DevOps (System.State on the
+   linked ticket) — not a button, unlike .tag-editable, since there's
+   nothing to set here; it just reflects whatever ADO already says. */
+.tag-readonly {
+    display: inline-block;
+    background: var(--accent-wash);
+    color: var(--accent-strong);
+    font-weight: 600;
+    font-size: 12px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    margin: 0 4px;
+}
+
 .popup-overlay {
     position: fixed;
     inset: 0;

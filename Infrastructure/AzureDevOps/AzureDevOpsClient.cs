@@ -13,12 +13,15 @@ namespace WorkReportTool.Infrastructure.AzureDevOps;
 /// wit/* REST surface) to pull today's assigned work items.
 ///
 /// Field mapping was confirmed against a real on-prem instance, not guessed:
-/// Site and Status have no backing ADO field at all (not Tags, not Board
-/// Column — those only populate on parent Requirement items, and Status
-/// values like "已簽入" don't exist as a System.State value). Both are
-/// deliberately left out of <see cref="WorkItem"/> and tagged manually via
-/// <see cref="IWorkItemAnnotationRepository"/> instead. Completed hours come
-/// from a custom field, not the native (unused) CompletedWork field.
+/// Site and Status have no backing ADO field at all on task-level items (not
+/// Tags, not Board Column — those only populate on parent Requirement items,
+/// and Status values like "已簽入" don't exist as a System.State value on a
+/// task). Both are deliberately left out of <see cref="WorkItem"/> and tagged
+/// manually via <see cref="IWorkItemAnnotationRepository"/> instead.
+/// System.State IS meaningful on whatever ticket 交辦事項 links to (usually a
+/// Requirement, not a task) — see <see cref="GetWorkItemStatesAsync"/>, used
+/// read-only there rather than tagged manually. Completed hours come from a
+/// custom field, not the native (unused) CompletedWork field.
 /// </summary>
 public sealed class AzureDevOpsClient : IAzureDevOpsClient
 {
@@ -358,6 +361,25 @@ public sealed class AzureDevOpsClient : IAzureDevOpsClient
 
         var delta = hoursAtEndOfDay.Value - hoursAtStartOfDay.Value;
         return delta > 0 ? delta : null;
+    }
+
+    public async Task<IReadOnlyDictionary<int, string>> GetWorkItemStatesAsync(IReadOnlyList<int> ids, CancellationToken cancellationToken = default)
+    {
+        if (ids.Count == 0)
+        {
+            return new Dictionary<int, string>();
+        }
+
+        using var response = await SendAsync(HttpMethod.Get,
+            $"_apis/wit/workitems?ids={string.Join(',', ids)}&fields=System.Id,System.State&api-version=6.0",
+            null, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            return new Dictionary<int, string>();
+        }
+
+        var result = await response.Content.ReadFromJsonAsync<WorkItemBatchResult>(JsonOptions, cancellationToken);
+        return result?.Value.ToDictionary(r => r.Id, r => GetString(r.Fields, "System.State") ?? "") ?? new Dictionary<int, string>();
     }
 
     public async Task<(bool Success, string Message)> TestConnectionAsync(string baseUrl, string personalAccessToken, CancellationToken cancellationToken = default)

@@ -99,6 +99,7 @@ else
                     <tr><td>{{ item.title }}</td><td class="desc">Description you typed when adding it</td></tr>
                     <tr><td>{{ item.checkin_date }}</td><td class="desc">Date checked in (MM/dd) — blank if not yet checked in</td></tr>
                     <tr><td>{{ item.created_date }}</td><td class="desc">Date the item was created (MM/dd)</td></tr>
+                    <tr><td>{{ item.status }}</td><td class="desc">Live status of the linked Azure DevOps ticket — blank for ad-hoc items with no ticket</td></tr>
                 </tbody>
             </table>
         </MudExpansionPanel>
@@ -149,11 +150,11 @@ else
         var assignedItems = new List<AssignedItemModel>
         {
             new(Index: 1, LocalId: 1, Id: 130001, TicketRef: "T31227", Site: "山3站",
-                Title: "確認出貨單格式", CheckinDate: "12/05", CreatedDate: "12/01"),
+                Title: "確認出貨單格式", CheckinDate: "12/05", CreatedDate: "12/01", Status: "Active"),
             new(Index: 2, LocalId: 2, Id: null, TicketRef: null, Site: "總部",
-                Title: "協助客服查詢訂單異常", CheckinDate: null, CreatedDate: "12/06"),
+                Title: "協助客服查詢訂單異常", CheckinDate: null, CreatedDate: "12/06", Status: ""),
             new(Index: 3, LocalId: 3, Id: 130045, TicketRef: "T31300", Site: "山5站",
-                Title: "調整庫存警示門檻", CheckinDate: "12/07", CreatedDate: "12/03"),
+                Title: "調整庫存警示門檻", CheckinDate: "12/07", CreatedDate: "12/03", Status: "Resolved"),
         };
 
         return new DailyReportModel(today.ToString("MM/dd"), todayItems, assignedItems);
