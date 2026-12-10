@@ -135,6 +135,7 @@ public sealed class AppUpdateService(HttpClient httpClient)
             ? Path.GetDirectoryName(currentBaseDir)!
             : currentBaseDir;
         var newExePath = Path.Combine(installRoot, "Binaries", "WorkReportTool.exe");
+        var currentExePath = Process.GetCurrentProcess().MainModule!.FileName!;
         var currentPid = Environment.ProcessId;
         var scriptPath = Path.Combine(tempRoot, "apply-update.ps1");
 
@@ -144,14 +145,42 @@ public sealed class AppUpdateService(HttpClient httpClient)
         // robocopy /MIR (not Copy-Item) so a file removed or renamed in the
         // new version (e.g. a wwwroot asset) actually disappears from the
         // install folder instead of lingering as an orphan forever.
+        //
+        // Hit this for real once: Get-Process reporting the old PID gone
+        // doesn't guarantee its exe file's handle is actually released yet
+        // (AV scanning, slow OS cleanup) — robocopy silently skipped
+        // deleting a stale old-layout exe because of this, then relaunched
+        // that same stale version since it was still sitting there. Poll
+        // until the file can actually be opened for write (or give up and
+        // proceed anyway) before mirroring, retry the mirror itself a few
+        // times via /R /W, and fall back to relaunching the old exe (rather
+        // than leaving the user with nothing open) if the new one somehow
+        // still isn't there afterward.
         var script = $$"""
             $ErrorActionPreference = 'SilentlyContinue'
             while (Get-Process -Id {{currentPid}} -ErrorAction SilentlyContinue) {
                 Start-Sleep -Milliseconds 300
             }
-            Start-Sleep -Milliseconds 500
-            robocopy '{{extractPath}}' '{{installRoot}}' /MIR /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
-            Start-Process -FilePath '{{newExePath}}'
+
+            $oldExePath = '{{currentExePath}}'
+            for ($i = 0; $i -lt 15; $i++) {
+                if (-not (Test-Path $oldExePath)) { break }
+                try {
+                    $stream = [System.IO.File]::Open($oldExePath, 'Open', 'ReadWrite', 'None')
+                    $stream.Close()
+                    break
+                } catch {
+                    Start-Sleep -Milliseconds 300
+                }
+            }
+
+            robocopy '{{extractPath}}' '{{installRoot}}' /MIR /R:5 /W:1 /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
+
+            if (Test-Path '{{newExePath}}') {
+                Start-Process -FilePath '{{newExePath}}'
+            } elseif (Test-Path $oldExePath) {
+                Start-Process -FilePath $oldExePath
+            }
             Remove-Item -Path '{{tempRoot}}' -Recurse -Force -ErrorAction SilentlyContinue
             """;
         await File.WriteAllTextAsync(scriptPath, script, cancellationToken);
