@@ -87,8 +87,8 @@ try {
 if (Test-Path $PublishDir) {
     Remove-Item $PublishDir -Recurse -Force
 }
-Write-Host "Publishing (self-contained single-file, win-x64, Release)..." -ForegroundColor Cyan
-dotnet publish $CsprojPath -c Release -r win-x64 --self-contained true -o $PublishDir
+Write-Host "Publishing (framework-dependent, win-x64, Release)..." -ForegroundColor Cyan
+dotnet publish $CsprojPath -c Release -r win-x64 --self-contained false -o $PublishDir
 if ($LASTEXITCODE -ne 0) {
     throw "dotnet publish failed with exit code $LASTEXITCODE"
 }
@@ -102,17 +102,6 @@ Get-ChildItem -Path $PublishDir -Filter '*.xml' | Remove-Item -Force
 Remove-Item (Join-Path $PublishDir 'WorkReportTool.pdb') -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $PublishDir 'WorkReportTool.staticwebassets.endpoints.json') -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $PublishDir 'Microsoft.Web.WebView2.WinForms.dll') -Force -ErrorAction SilentlyContinue
-
-# --- 3c. Nest the exe/DLLs/wwwroot under Binaries\ so the install root
-# stays clean (just Binaries\ + a shortcut), like a typical game install —
-# the app itself (InstallShortcutHelper) creates/repairs a WorkReportTool.lnk
-# at the install root pointing into here on every startup, so there's
-# nothing else to wire up here at package time. ---
-$BinariesDir = Join-Path $PublishDir 'Binaries'
-New-Item -ItemType Directory -Path $BinariesDir -Force | Out-Null
-Get-ChildItem -Path $PublishDir -Force | Where-Object { $_.Name -ne 'Binaries' } | ForEach-Object {
-    Move-Item -Path $_.FullName -Destination $BinariesDir -Force
-}
 
 # --- 4. Zip the publish output (contents at the zip root) ---
 if (Test-Path $ZipPath) {
