@@ -202,6 +202,18 @@ public sealed class LocalizationService(IAppConfigProvider configProvider)
         ["settings.orgurl.hint"] = ("包含 collection 與 project，例如 https://host/Collection/Project", "Includes the collection and project, e.g. https://host/Collection/Project"),
         ["settings.pat"] = ("個人存取權杖", "Personal access token"),
         ["settings.pat.hint"] = ("僅授予 Work Items (Read) 權限 — 以純文字儲存於 config.json", "Scope it to Work Items (Read) only — stored as plain text in config.json"),
+        ["settings.pat.help"] = ("如何取得權杖？", "How do I get this?"),
+
+        // --- PAT help dialog ---
+        ["pathelp.title"] = ("如何取得個人存取權杖", "How to get a Personal Access Token"),
+        ["pathelp.step1"] = ("在瀏覽器中開啟你的 Azure DevOps 組織網址（與上方輸入的網址相同）。", "Open your Azure DevOps organization in a browser — the same URL you entered above."),
+        ["pathelp.step2"] = ("點擊右上角的個人頭像，選擇「Personal access tokens」（有時列在「Security」底下）。", "Click your profile picture in the top-right corner, then select \"Personal access tokens\" (sometimes listed under \"Security\")."),
+        ["pathelp.step3"] = ("點擊「+ New Token」。", "Click \"+ New Token\"."),
+        ["pathelp.step4"] = ("輸入名稱（例如「DevOps Tools」），並設定到期日。", "Give it a name (e.g. \"DevOps Tools\") and set an expiration date."),
+        ["pathelp.step5"] = ("在「Scopes」中選擇「Custom defined」，搜尋「Work Items」，並設為「Read」。", "Under \"Scopes\", choose \"Custom defined\", search for \"Work Items\", and set it to \"Read\"."),
+        ["pathelp.step6"] = ("點擊「Create」。", "Click \"Create\"."),
+        ["pathelp.step7"] = ("立即複製產生的權杖（僅會顯示一次），然後貼到上方的欄位中。", "Copy the generated token right away — it's only shown once — then paste it into the field above."),
+        ["pathelp.close"] = ("關閉", "Close"),
         ["settings.testconnection"] = ("測試連線", "Test connection"),
         ["settings.testing"] = ("測試中...", "Testing..."),
         ["settings.test.nourl"] = ("請先輸入組織網址。", "Enter an organization URL first."),
@@ -292,6 +304,7 @@ public sealed class LocalizationService(IAppConfigProvider configProvider)
         ["sync.pendingfirstsync"] = ("等待首次同步", "next sync pending first sync"),
         ["sync.duenow"] = ("下次同步即將開始", "next sync due now"),
         ["sync.nextsyncin"] = ("下次同步於", "next sync in"),
+        ["sync.failed"] = ("同步失敗 — 請檢查設定中的 Azure DevOps 連線", "Sync failed — check your Azure DevOps settings"),
 
         // --- Release notes dialog ---
         ["update.available"] = ("有可用更新：", "Update available:"),

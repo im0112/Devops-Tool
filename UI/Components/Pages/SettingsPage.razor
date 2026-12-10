@@ -31,6 +31,9 @@ else
                               AdornmentIcon="@(_showToken ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
                               OnAdornmentClick="@(() => _showToken = !_showToken)"
                               HelperText="@Loc.T("settings.pat.hint")" />
+                <MudLink Typo="Typo.caption" Class="mt-1" Style="cursor:pointer; display:inline-block;" OnClick="ShowPatHelpAsync">
+                    @Loc.T("settings.pat.help")
+                </MudLink>
             </MudItem>
             <MudItem xs="12" Class="d-flex align-center gap-3">
                 <MudButton Variant="Variant.Outlined" OnClick="TestConnectionAsync" Disabled="_testing">
@@ -195,6 +198,8 @@ else
         _language = language;
         await Loc.SetLanguageAsync(language);
     }
+
+    private async Task ShowPatHelpAsync() => await DialogService.ShowAsync<PatHelpDialog>(Loc.T("pathelp.title"));
 
     private async Task ShowReleaseNotesAsync(AppUpdateInfo update)
     {

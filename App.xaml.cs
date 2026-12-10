@@ -79,7 +79,12 @@ public partial class App : Application
         services.AddSingleton<IGeneratedReportRepository, SqliteGeneratedReportRepository>();
         services.AddSingleton<IReportTemplateRepository, SqliteReportTemplateRepository>();
 
-        services.AddHttpClient<IAzureDevOpsClient, AzureDevOpsClient>();
+        // Default HttpClient timeout is 100s — with a bad/expired PAT against
+        // a server that doesn't fail fast, a sync (which makes several
+        // sequential calls) could take minutes to finally surface as an
+        // error, reading as a hang even though AzureDevOpsSyncService now
+        // catches and reports the failure instead of crashing the renderer.
+        services.AddHttpClient<IAzureDevOpsClient, AzureDevOpsClient>(client => client.Timeout = TimeSpan.FromSeconds(20));
         services.AddHttpClient<AppUpdateService>();
 
         services.AddSingleton<IReportTemplateRenderer, ScribanReportRenderer>();

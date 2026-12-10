@@ -57,6 +57,18 @@ public sealed class AzureDevOpsSyncService(
     public DateTimeOffset? LastSyncedAtUtc { get; private set; }
 
     /// <summary>
+    /// Set when the most recent sync attempt threw (bad/expired PAT, no
+    /// network, server unreachable, etc.) — surfaced by SyncStatusBar instead
+    /// of letting the exception propagate out of EnsureSyncedAsync/SyncNowAsync.
+    /// An unhandled exception there previously escaped into a page's
+    /// OnInitializedAsync or a button's @onclick handler, which Blazor has no
+    /// default recovery for — the renderer stops responding to further UI
+    /// events entirely (every button on the app going dead), not just the one
+    /// page that triggered it. Null again as soon as a sync succeeds.
+    /// </summary>
+    public string? LastSyncError { get; private set; }
+
+    /// <summary>
     /// True for the duration of an actual sync (auto or manual) — pages show
     /// a loading indicator off this rather than tracking their own "is the
     /// button being clicked" flag, since an auto-sync from the background
@@ -221,6 +233,15 @@ public sealed class AzureDevOpsSyncService(
         try
         {
             await SyncCoreAsync(cancellationToken);
+            LastSyncError = null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw; // app shutdown / caller-initiated cancellation, not a sync failure to report
+        }
+        catch (Exception ex)
+        {
+            LastSyncError = ex.Message;
         }
         finally
         {

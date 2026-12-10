@@ -10,6 +10,11 @@
         <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="sync-spinner" />
         <strong>@Loc.T("sync.syncing")</strong>
     }
+    else if (SyncService.LastSyncError is { } error)
+    {
+        <span class="dot-live error"></span>
+        <strong title="@error">@Loc.T("sync.failed")</strong>
+    }
     else
     {
         <span class="dot-live"></span>

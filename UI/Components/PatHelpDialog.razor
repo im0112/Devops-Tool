@@ -1,0 +1,23 @@
+@inject LocalizationService Loc
+
+<MudDialog>
+    <TitleContent>@Loc.T("pathelp.title")</TitleContent>
+    <DialogContent>
+        <ol class="pat-help-steps">
+            <li>@Loc.T("pathelp.step1")</li>
+            <li>@Loc.T("pathelp.step2")</li>
+            <li>@Loc.T("pathelp.step3")</li>
+            <li>@Loc.T("pathelp.step4")</li>
+            <li>@Loc.T("pathelp.step5")</li>
+            <li>@Loc.T("pathelp.step6")</li>
+            <li>@Loc.T("pathelp.step7")</li>
+        </ol>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Primary" OnClick="@(() => MudDialog.Close())">@Loc.T("pathelp.close")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+}
