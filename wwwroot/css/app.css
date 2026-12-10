@@ -1208,6 +1208,15 @@ body {
     border-bottom-color: var(--accent-strong);
 }
 
+/* MudDialog's default title weight reads as too thin against this app's
+   headings elsewhere — both dialogs in the app (ReleaseNotesDialog,
+   PatHelpDialog) pass plain text to TitleContent with no font styling of
+   their own, so this is the one place to fix it for both. */
+.mud-dialog-title {
+    font-weight: 700;
+    font-size: 1.15rem;
+}
+
 .release-notes-text {
     font-family: inherit;
     font-size: 13px;
