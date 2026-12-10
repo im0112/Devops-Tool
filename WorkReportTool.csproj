@@ -10,7 +10,7 @@
     <!-- Bump this for every release published to GitHub — AppUpdateService
          compares it against the latest release tag to decide if an update
          is available. Keep it in sync with the git tag (vX.Y.Z -> X.Y.Z). -->
-    <Version>1.1.9</Version>
+    <Version>1.1.10</Version>
 
     <!-- Framework-dependent, not self-contained: the exe (a small native
          apphost) and WorkReportTool.dll (just this app's own code) stay

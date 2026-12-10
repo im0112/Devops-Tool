@@ -22,6 +22,8 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        InstallFolderCleanupHelper.HideSupportFiles();
+
         _host = Host.CreateDefaultBuilder()
             .ConfigureServices(ConfigureServices)
             .Build();
