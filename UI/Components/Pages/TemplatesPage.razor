@@ -1,8 +1,10 @@
 @using WorkReportTool.Domain.Abstractions
 @using WorkReportTool.Domain.Entities
+@implements IDisposable
 @inject IReportTemplateRepository TemplateRepository
 @inject IReportTemplateRenderer Renderer
 @inject ISnackbar Snackbar
+@inject LocalizationService Loc
 
 
 @if (_loading)
@@ -14,14 +16,14 @@ else
     <div class="tmpl-layout">
         <div class="tmpl-list">
             <div class="tmpl-list-item active">
-                <span class="name">Daily Report</span>
-                <span class="tag">Used by Daily Report</span>
+                <span class="name">@Loc.T("templates.dailyreport.name")</span>
+                <span class="tag">@Loc.T("templates.usedby.dailyreport")</span>
             </div>
-            @foreach (var name in PlaceholderTemplates)
+            @foreach (var key in PlaceholderTemplateKeys)
             {
-                <div class="tmpl-list-item disabled" title="Not wired up yet — Daily Report is the only functional template today">
-                    <span class="name">@name</span>
-                    <span class="tag">Coming soon</span>
+                <div class="tmpl-list-item disabled" title="@Loc.T("templates.notwiredup")">
+                    <span class="name">@Loc.T(key)</span>
+                    <span class="tag">@Loc.T("templates.comingsoon")</span>
                 </div>
             }
         </div>
@@ -29,8 +31,8 @@ else
         <div class="tmpl-panes">
             <div class="tmpl-pane">
                 <div class="tmpl-pane-head">
-                    <span>Template source, Scriban</span>
-                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ResetToDefault">Reset to default</MudButton>
+                    <span>@Loc.T("templates.source.label")</span>
+                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ResetToDefault">@Loc.T("templates.resettodefault")</MudButton>
                 </div>
                 <textarea class="tmpl-editor mono" spellcheck="false"
                           value="@_source" @oninput="OnSourceChanged"></textarea>
@@ -38,8 +40,8 @@ else
 
             <div class="tmpl-pane">
                 <div class="tmpl-pane-head">
-                    <span>Live preview</span>
-                    <span>@_previewDate data</span>
+                    <span>@Loc.T("templates.livepreview")</span>
+                    <span>@_previewDate @Loc.T("templates.data")</span>
                 </div>
                 <div class="tmpl-preview">
                     @if (_previewError is not null)
@@ -56,50 +58,47 @@ else
     </div>
 
     <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync" Disabled="_saving" Class="mt-4">
-        Save
+        @Loc.T("templates.save")
     </MudButton>
 
     <MudExpansionPanels Class="mt-4" Elevation="0" Outlined="true">
-        <MudExpansionPanel Text="What do these placeholders mean?">
+        <MudExpansionPanel Text="@Loc.T("templates.whatdotheseplaceholders")">
             <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
-                This template is Scriban — text with <code class="mono">{{ }}</code> placeholders filled in
-                from the report's data. <code class="mono">{{ for x in list }} ... {{ end }}</code> repeats
-                the text between them once per item in the list; <code class="mono">{{ if cond }} ... {{ end }}</code>
-                includes text only when the condition is true.
+                @Loc.T("templates.explainer")
             </MudText>
 
-            <MudText Typo="Typo.subtitle2" Class="mb-1">Report-level</MudText>
+            <MudText Typo="Typo.subtitle2" Class="mb-1">@Loc.T("templates.section.reportlevel")</MudText>
             <table class="tmpl-ref-table mono mb-3">
                 <tbody>
-                    <tr><td>{{ today }}</td><td class="desc">The report's date, e.g. 11/03</td></tr>
+                    <tr><td>{{ today }}</td><td class="desc">@Loc.T("templates.field.today.desc")</td></tr>
                 </tbody>
             </table>
 
-            <MudText Typo="Typo.subtitle2" Class="mb-1">Inside {{ for item in today_items }} — 今日工作事項</MudText>
+            <MudText Typo="Typo.subtitle2" Class="mb-1">@Loc.T("templates.section.todayitems")</MudText>
             <table class="tmpl-ref-table mono mb-3">
                 <tbody>
-                    <tr><td>{{ item.index }}</td><td class="desc">Row number (1, 2, 3…)</td></tr>
-                    <tr><td>{{ item.id }}</td><td class="desc">Azure DevOps work item ID</td></tr>
-                    <tr><td>{{ item.export_title }}</td><td class="desc">The title to print — your custom override if you set one, otherwise the raw ADO title</td></tr>
-                    <tr><td>{{ item.percent }}</td><td class="desc">Percent complete, set manually with the +/- stepper</td></tr>
-                    <tr><td>{{ item.status }}</td><td class="desc">Status tag, e.g. 已簽入 / 已擱置 — blank if not set</td></tr>
-                    <tr><td>{{ item.hours }}</td><td class="desc">Cumulative completed hours (all-time)</td></tr>
-                    <tr><td>{{ item.hours_today }}</td><td class="desc">Hours logged specifically on this report's date</td></tr>
-                    <tr><td>{{ item.parent_id }} / {{ item.parent_title }}</td><td class="desc">The parent ticket's ID/title — only set when the parent isn't already its own row in the list</td></tr>
+                    <tr><td>{{ item.index }}</td><td class="desc">@Loc.T("templates.field.index.desc")</td></tr>
+                    <tr><td>{{ item.id }}</td><td class="desc">@Loc.T("templates.field.id.desc")</td></tr>
+                    <tr><td>{{ item.export_title }}</td><td class="desc">@Loc.T("templates.field.exporttitle.desc")</td></tr>
+                    <tr><td>{{ item.percent }}</td><td class="desc">@Loc.T("templates.field.percent.desc")</td></tr>
+                    <tr><td>{{ item.status }}</td><td class="desc">@Loc.T("templates.field.status.today.desc")</td></tr>
+                    <tr><td>{{ item.hours }}</td><td class="desc">@Loc.T("templates.field.hours.desc")</td></tr>
+                    <tr><td>{{ item.hours_today }}</td><td class="desc">@Loc.T("templates.field.hourstoday.desc")</td></tr>
+                    <tr><td>{{ item.parent_id }} / {{ item.parent_title }}</td><td class="desc">@Loc.T("templates.field.parent.desc")</td></tr>
                 </tbody>
             </table>
 
-            <MudText Typo="Typo.subtitle2" Class="mb-1">Inside {{ for item in assigned_items }} — 交辦事項</MudText>
+            <MudText Typo="Typo.subtitle2" Class="mb-1">@Loc.T("templates.section.assigneditems")</MudText>
             <table class="tmpl-ref-table mono">
                 <tbody>
-                    <tr><td>{{ item.index }}</td><td class="desc">Row number (1, 2, 3…)</td></tr>
-                    <tr><td>{{ item.id }}</td><td class="desc">Linked work item ID — blank for ad-hoc items with no ticket</td></tr>
-                    <tr><td>{{ item.ticket_ref }}</td><td class="desc">Ticket reference text, e.g. T31227 — blank if not set</td></tr>
-                    <tr><td>{{ item.site }}</td><td class="desc">Site, e.g. 山3站</td></tr>
-                    <tr><td>{{ item.title }}</td><td class="desc">Description you typed when adding it</td></tr>
-                    <tr><td>{{ item.checkin_date }}</td><td class="desc">Date checked in (MM/dd) — blank if not yet checked in</td></tr>
-                    <tr><td>{{ item.created_date }}</td><td class="desc">Date the item was created (MM/dd)</td></tr>
-                    <tr><td>{{ item.status }}</td><td class="desc">Live status of the linked Azure DevOps ticket — blank for ad-hoc items with no ticket</td></tr>
+                    <tr><td>{{ item.index }}</td><td class="desc">@Loc.T("templates.field.index.desc")</td></tr>
+                    <tr><td>{{ item.id }}</td><td class="desc">@Loc.T("templates.field.idassigned.desc")</td></tr>
+                    <tr><td>{{ item.ticket_ref }}</td><td class="desc">@Loc.T("templates.field.ticketref.desc")</td></tr>
+                    <tr><td>{{ item.site }}</td><td class="desc">@Loc.T("templates.field.site.desc")</td></tr>
+                    <tr><td>{{ item.title }}</td><td class="desc">@Loc.T("templates.field.title.desc")</td></tr>
+                    <tr><td>{{ item.checkin_date }}</td><td class="desc">@Loc.T("templates.field.checkindate.desc")</td></tr>
+                    <tr><td>{{ item.created_date }}</td><td class="desc">@Loc.T("templates.field.createddate.desc")</td></tr>
+                    <tr><td>{{ item.status }}</td><td class="desc">@Loc.T("templates.field.statusassigned.desc")</td></tr>
                 </tbody>
             </table>
         </MudExpansionPanel>
@@ -107,8 +106,13 @@ else
 }
 
 @code {
-    private static readonly string[] PlaceholderTemplates =
-        ["Sprint Status", "Weekly Time Summary", "Stakeholder Digest", "Raw Export"];
+    private static readonly string[] PlaceholderTemplateKeys =
+    [
+        "templates.placeholder.sprintstatus",
+        "templates.placeholder.weeklytimesummary",
+        "templates.placeholder.stakeholderdigest",
+        "templates.placeholder.rawexport",
+    ];
 
     private bool _loading = true;
     private bool _saving;
@@ -120,6 +124,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        Loc.Changed += OnLanguageChanged;
+
         var saved = await TemplateRepository.GetAsync(DefaultReportTemplates.DailyReportKey);
         _source = saved?.Source ?? DefaultReportTemplates.DailyReport;
 
@@ -130,6 +136,14 @@ else
         RefreshPreview();
         _loading = false;
     }
+
+    private void OnLanguageChanged()
+    {
+        RefreshPreview();
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Loc.Changed -= OnLanguageChanged;
 
     // Fixed sample data, not the user's real today/assigned items — the
     // template editor is for shaping report layout, and showing whatever
@@ -180,7 +194,7 @@ else
         }
         catch (Exception ex)
         {
-            _previewError = $"Couldn't render preview: {ex.Message}";
+            _previewError = $"{Loc.T("templates.previewerror")}: {ex.Message}";
         }
     }
 
@@ -200,6 +214,6 @@ else
             UpdatedAtUtc = DateTimeOffset.UtcNow,
         });
         _saving = false;
-        Snackbar.Add("Template saved", Severity.Success);
+        Snackbar.Add(Loc.T("templates.saved"), Severity.Success);
     }
 }
