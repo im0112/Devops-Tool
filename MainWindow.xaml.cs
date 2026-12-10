@@ -1,7 +1,9 @@
 using System.Windows;
 using Microsoft.AspNetCore.Components.WebView;
 using Microsoft.AspNetCore.Components.WebView.Wpf;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
+using WorkReportTool.Services;
 using WorkReportTool.UI.Components;
 
 namespace WorkReportTool;
@@ -11,6 +13,12 @@ public partial class MainWindow : Window
     public MainWindow(IServiceProvider serviceProvider)
     {
         InitializeComponent();
+
+        // MainWindow is a DI singleton living for the whole app run, same as
+        // LocalizationService, so this subscription never needs to be torn down.
+        var localization = serviceProvider.GetRequiredService<LocalizationService>();
+        Title = localization.T("app.brand");
+        localization.Changed += () => Dispatcher.Invoke(() => Title = localization.T("app.brand"));
 
         BlazorWebViewHost.Services = serviceProvider;
         BlazorWebViewHost.RootComponents.Add(new RootComponent { Selector = "#app", ComponentType = typeof(AppShell) });
